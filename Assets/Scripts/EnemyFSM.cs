@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.AI;
 
 public enum EnemyStates
 {
@@ -10,10 +9,12 @@ public enum EnemyStates
 
 public class EnemyFSM : MonoBehaviour
 {
-    [Header("Combate y Navegación")]
+    [Header("Combate y movimiento")]
     [SerializeField] private float attackRange = 2.4f;
     [SerializeField] private float attackDamagePerSecond = 12f;
     [SerializeField] private float fleeDistance = 8f;
+    [SerializeField] private float moveSpeed = 3.5f;
+    [SerializeField] private float turnSpeed = 360f;
 
     [Header("Vida del Enemigo")]
     [SerializeField] private float maxHealth = 50f;
@@ -22,17 +23,13 @@ public class EnemyFSM : MonoBehaviour
     public EnemyStates currentState = EnemyStates.Chase;
     public Transform target;
 
-    // Si este EnemyFSM pertenece al Tren Enemigo paralelo, redirige todo el daño al EnemyTrainController
-    private bool isEnemyTrainBossProxy = false;
+    private bool isEnemyTrainBossProxy;
     private EnemyTrainController enemyTrainBoss;
-
     private WagonController targetWagon;
     private Collider myCollider;
-    private NavMeshAgent agent;
 
     void Awake()
     {
-        agent = GetComponent<NavMeshAgent>();
         myCollider = GetComponentInChildren<Collider>();
         currentHealth = maxHealth;
     }
@@ -40,9 +37,7 @@ public class EnemyFSM : MonoBehaviour
     void Start()
     {
         if (!isEnemyTrainBossProxy)
-        {
             ChangeTarget();
-        }
     }
 
     public void ConfigureAsEnemyTrainTarget(EnemyTrainController bossController)
@@ -50,16 +45,13 @@ public class EnemyFSM : MonoBehaviour
         isEnemyTrainBossProxy = true;
         enemyTrainBoss = bossController;
         myCollider = GetComponent<Collider>();
-        if (agent != null) agent.enabled = false;
     }
 
     public Vector3 GetTargetCenter()
     {
-        if (myCollider != null)
-        {
-            return myCollider.bounds.center;
-        }
-        return transform.position + Vector3.up * 1.2f;
+        return myCollider != null
+            ? myCollider.bounds.center
+            : transform.position + Vector3.up * 1.2f;
     }
 
     void Update()
@@ -67,87 +59,85 @@ public class EnemyFSM : MonoBehaviour
         if (isEnemyTrainBossProxy) return;
 
         if (target == null || !target.gameObject.activeInHierarchy || targetWagon == null)
-        {
             ChangeTarget();
-            if (target == null)
-            {
-                if (agent != null && agent.isOnNavMesh) agent.isStopped = true;
-                return;
-            }
-        }
+
+        if (targetWagon == null)
+            return;
 
         Bounds wagonBounds = targetWagon.GetWorldBounds();
         Vector3 closestPoint = wagonBounds.ClosestPoint(transform.position);
+        Vector3 toTarget = closestPoint - transform.position;
+        toTarget.y = 0f;
 
-        float distanceToSurface = Vector2.Distance(
-            new Vector2(transform.position.x, transform.position.z),
-            new Vector2(closestPoint.x, closestPoint.z)
-        );
+        float distance = toTarget.magnitude;
 
         switch (currentState)
         {
             case EnemyStates.Chase:
-                if (agent != null && agent.isOnNavMesh)
-                {
-                    agent.isStopped = false;
-                    agent.SetDestination(closestPoint);
-                }
-                if (distanceToSurface <= attackRange)
+                if (distance <= attackRange)
                 {
                     currentState = EnemyStates.Attack;
+                    break;
                 }
+
+                MoveHorizontal(toTarget);
                 break;
 
             case EnemyStates.Attack:
-                if (agent != null && agent.isOnNavMesh)
-                {
-                    agent.isStopped = true;
-                }
+                Face(toTarget);
 
-                Vector3 look = closestPoint - transform.position;
-                look.y = 0f;
-                if (look.sqrMagnitude > 0.001f)
-                    transform.rotation = Quaternion.LookRotation(look);
-
-                if (targetWagon != null)
-                {
+                if (distance <= attackRange)
                     targetWagon.TakeDamage(attackDamagePerSecond * Time.deltaTime);
-                }
-
-                if (distanceToSurface > attackRange + 0.6f)
-                {
+                else
                     currentState = EnemyStates.Chase;
-                }
                 break;
 
             case EnemyStates.Flee:
-                if (agent != null && agent.isOnNavMesh)
-                {
-                    agent.isStopped = false;
-                    Vector3 awayDir = (transform.position - closestPoint).normalized;
-                    Vector3 fleePoint = transform.position + awayDir * fleeDistance;
+                Vector3 away = transform.position - closestPoint;
+                away.y = 0f;
 
-                    if (NavMesh.SamplePosition(fleePoint, out NavMeshHit hit, fleeDistance, NavMesh.AllAreas))
-                        agent.SetDestination(hit.position);
-                }
+                if (away.sqrMagnitude < 0.001f)
+                    away = -transform.forward;
+
+                MoveHorizontal(away.normalized, fleeDistance);
                 break;
         }
+    }
+
+    private void MoveHorizontal(Vector3 direction, float distance = -1f)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f) return;
+
+        direction.Normalize();
+        Face(direction);
+
+        float step = distance > 0f
+            ? Mathf.Min(moveSpeed * Time.deltaTime, distance)
+            : moveSpeed * Time.deltaTime;
+
+        transform.position += direction * step;
+    }
+
+    private void Face(Vector3 direction)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.001f) return;
+
+        Quaternion rotation = Quaternion.LookRotation(direction);
+        transform.rotation = Quaternion.RotateTowards(
+            transform.rotation, rotation, turnSpeed * Time.deltaTime);
     }
 
     public void ChangeTarget()
     {
         if (isEnemyTrainBossProxy) return;
 
-        if (GameManager.Instance != null)
-        {
-            WagonController closestWagon = GameManager.Instance.GetClosestActiveWagon(transform.position);
-            if (closestWagon != null)
-            {
-                target = closestWagon.transform;
-                targetWagon = closestWagon;
-                currentState = EnemyStates.Chase;
-            }
-        }
+        targetWagon = GameManager.Instance != null
+            ? GameManager.Instance.GetRearActiveWagon()
+            : null;
+        target = targetWagon != null ? targetWagon.transform : null;
+        currentState = EnemyStates.Chase;
     }
 
     public void TakeDamage(float amount)
@@ -162,35 +152,24 @@ public class EnemyFSM : MonoBehaviour
 
         currentHealth -= amount;
         if (currentHealth <= 0f)
-        {
             Destroy(gameObject);
-        }
     }
 
-    // Empuje hacia atrás provocado por la Torreta 5 de Agua (Water Hose)
+    public void KillByDetachedWagon()
+    {
+        if (!isEnemyTrainBossProxy)
+            Destroy(gameObject);
+    }
+
     public void ApplyKnockback(Vector3 pushDirection, float pushForce)
     {
         if (isEnemyTrainBossProxy || pushForce <= 0f) return;
 
         pushDirection.y = 0f;
         if (pushDirection.sqrMagnitude < 0.001f)
-        {
             pushDirection = -transform.forward;
-        }
-        pushDirection.Normalize();
 
-        Vector3 pushedPos = transform.position + pushDirection * pushForce;
-        if (agent != null && agent.isOnNavMesh)
-        {
-            if (NavMesh.SamplePosition(pushedPos, out NavMeshHit hit, pushForce + 1f, NavMesh.AllAreas))
-            {
-                agent.Warp(hit.position);
-            }
-        }
-        else
-        {
-            transform.position = pushedPos;
-        }
+        transform.position += pushDirection.normalized * pushForce;
     }
 
     public void ChangeState(EnemyStates newState)

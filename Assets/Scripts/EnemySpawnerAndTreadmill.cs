@@ -16,156 +16,133 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
         public float nextSpawnTime;
     }
 
-    [Header("Spawner de Oleadas de Zombies")]
-    [SerializeField] private List<EnemySpawnSettings> enemyTypes = new List<EnemySpawnSettings>();
-    [SerializeField] private Transform[] spawnPoints;
+    private class ScrollGroup
+    {
+        public readonly List<Transform> items = new List<Transform>();
+        public float span;
+        public float wrapX;
+    }
 
-    [Header("Efecto Treadmill + Vías Paralelas (Z=0 y Z=10) + Variación Procedural Ligera")]
-    [Tooltip("Si lo dejas vacío, el script genera automáticamente las 2 vías de tren y adornos procedurales (árboles, rocas, arbustos)")]
-    [SerializeField] private List<Transform> scrollingProps = new List<Transform>();
-    [Tooltip("Opcional: arrastra aquí prefabs de árboles, piedras o arbustos para que se mezclen proceduralmente")]
-    [SerializeField] private GameObject[] customNaturePropPrefabs;
-    [SerializeField] private bool autoGenerateProceduralEnvironment = true;
+    [Header("Spawner de Oleadas")]
+    [SerializeField]
+    private List<EnemySpawnSettings> enemyTypes =
+        new List<EnemySpawnSettings>();
+
+    [Min(0.1f)]
+    [SerializeField] private float spawnRadius = 25f;
+
+    [SerializeField] private float spawnHeightOffset = 0.5f;
+
+    [Header("Treadmill (objetos con tag 'Rail' y 'Tree')")]
+    [SerializeField] private string railTag = "Rail";
+    [SerializeField] private string treeTag = "Tree";
     [SerializeField] private float baseScrollSpeed = 14f;
-    [SerializeField] private float resetLimitX = -50f;
-    [SerializeField] private float respawnStartX = 50f;
-    [SerializeField] private float enemyTrainTrackZ = 10f;
-    [SerializeField] private Renderer floorRendererToScrollUV;
-    [SerializeField] private Vector2 uvScrollDirection = new Vector2(0.5f, 0f);
 
-    private List<Transform> randomizeOnWrapProps = new List<Transform>();
-    private Vector2 currentUVOffset;
+    [Header("Suelo (sincronizado con los objetos)")]
+    [SerializeField] private Renderer floorRendererToScrollUV;
+
+    [Tooltip("Metros del mundo que cubre una repetición. 0 = cálculo automático")]
+    [SerializeField] private float floorTileWorldLengthX = 0f;
+
+    [Tooltip("Pon -1 si el suelo se mueve al revés que los objetos")]
+    [SerializeField] private float floorScrollSign = 1f;
+
+    private readonly List<ScrollGroup> groups = new List<ScrollGroup>();
+    private float currentUVOffsetX;
+    private float floorTileLength;
 
     void Start()
     {
-        // Asegurar que exista el controlador del Tren Enemigo en la escena automáticamente
-        if (GetComponent<EnemyTrainController>() == null && FindFirstObjectByType<EnemyTrainController>() == null)
+        if (GetComponent<EnemyTrainController>() == null
+            && FindFirstObjectByType<EnemyTrainController>() == null)
         {
             gameObject.AddComponent<EnemyTrainController>();
         }
 
-        if (autoGenerateProceduralEnvironment && (scrollingProps == null || scrollingProps.Count == 0))
-        {
-            GenerateTracksAndProceduralScenery();
-        }
+        BuildGroup(railTag);
+        BuildGroup(treeTag);
+        ComputeFloorTileLength();
     }
 
-    private void GenerateTracksAndProceduralScenery()
+    private void BuildGroup(string tag)
     {
-        scrollingProps = new List<Transform>();
-        randomizeOnWrapProps = new List<Transform>();
-        GameObject container = new GameObject("_Treadmill_TracksAndProceduralScenery");
+        GameObject[] found;
 
-        Color sleeperColor = new Color(0.28f, 0.20f, 0.14f, 1f);
-
-        // 1. Generar Durmientes de Vía para NUESTRO TREN (Z = 0) y para las VÍAS PARALELAS DEL TREN ENEMIGO (Z = 10)
-        for (float x = resetLimitX; x < respawnStartX; x += 4.5f)
+        try
         {
-            GameObject tieOurTrain = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tieOurTrain.name = "TrackTie_Player_Z0";
-            tieOurTrain.transform.SetParent(container.transform);
-            tieOurTrain.transform.position = new Vector3(x, 0.05f, 0f);
-            tieOurTrain.transform.localScale = new Vector3(0.7f, 0.1f, 5.6f);
-            tieOurTrain.GetComponent<Renderer>().material.color = sleeperColor;
-            Destroy(tieOurTrain.GetComponent<Collider>());
-            scrollingProps.Add(tieOurTrain.transform);
-
-            GameObject tieEnemyTrain = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            tieEnemyTrain.name = "TrackTie_Enemy_Z10";
-            tieEnemyTrain.transform.SetParent(container.transform);
-            tieEnemyTrain.transform.position = new Vector3(x, 0.05f, enemyTrainTrackZ);
-            tieEnemyTrain.transform.localScale = new Vector3(0.7f, 0.1f, 5.6f);
-            tieEnemyTrain.GetComponent<Renderer>().material.color = sleeperColor;
-            Destroy(tieEnemyTrain.GetComponent<Collider>());
-            scrollingProps.Add(tieEnemyTrain.transform);
+            found = GameObject.FindGameObjectsWithTag(tag);
+        }
+        catch (UnityException)
+        {
+            Debug.LogWarning(
+                $"[Treadmill] El tag '{tag}' no existe. Créalo en Tags & Layers."
+            );
+            return;
         }
 
-        // 2. Generar Adornos Procedurales (Árboles, Piedras y Arbustos) que cambian de escala, rotación y posición Z cada vez que dan la vuelta
-        int zone = RunProgressionData.State.currentZoneLevel;
-        for (int i = 0; i < 24; i++)
+        if (found.Length == 0)
         {
-            float startX = Random.Range(resetLimitX, respawnStartX);
-            bool northSide = (i % 2 == 0);
-            float startZ = northSide ? Random.Range(16.5f, 27f) : Random.Range(-25f, -14f);
-
-            GameObject prop = CreateProceduralNatureProp(container.transform, i % 3, zone);
-            prop.transform.position = new Vector3(startX, 0f, startZ);
-            RandomizePropAppearance(prop.transform, northSide);
-
-            scrollingProps.Add(prop.transform);
-            randomizeOnWrapProps.Add(prop.transform);
+            Debug.LogWarning($"[Treadmill] No hay objetos con el tag '{tag}'.");
+            return;
         }
+
+        ScrollGroup group = new ScrollGroup();
+        List<float> positionsX = new List<float>();
+
+        foreach (GameObject obj in found)
+        {
+            group.items.Add(obj.transform);
+            positionsX.Add(obj.transform.position.x);
+        }
+
+        positionsX.Sort();
+
+        float minX = positionsX[0];
+        float maxX = positionsX[positionsX.Count - 1];
+        float step = 0f;
+
+        for (int i = 1; i < positionsX.Count; i++)
+        {
+            float gap = positionsX[i] - positionsX[i - 1];
+
+            if (gap > 0.01f && (step <= 0f || gap < step))
+                step = gap;
+        }
+
+        if (step <= 0f)
+            step = 4.5f;
+
+        group.span = maxX - minX + step;
+        group.wrapX = minX - step * 0.5f;
+        groups.Add(group);
     }
 
-    private GameObject CreateProceduralNatureProp(Transform parent, int propType, int zoneLevel)
+    private void ComputeFloorTileLength()
     {
-        if (customNaturePropPrefabs != null && customNaturePropPrefabs.Length > 0)
+        if (floorRendererToScrollUV == null)
+            return;
+
+        if (floorTileWorldLengthX > 0.01f)
         {
-            GameObject custom = Instantiate(customNaturePropPrefabs[Random.Range(0, customNaturePropPrefabs.Length)], parent);
-            foreach (Collider c in custom.GetComponentsInChildren<Collider>()) Destroy(c);
-            return custom;
+            floorTileLength = floorTileWorldLengthX;
+            return;
         }
 
-        GameObject root = new GameObject($"ProceduralProp_Type{propType}");
-        root.transform.SetParent(parent);
+        float tilingX = Mathf.Abs(
+            floorRendererToScrollUV.material.mainTextureScale.x
+        );
 
-        // Variar ligeramente el tono de vegetación/roca según el Nivel/Zona actual para sentir progresión entre zonas
-        float zoneHueShift = ((zoneLevel - 1) % 4) * 0.08f;
+        float worldWidth = floorRendererToScrollUV.bounds.size.x;
 
-        if (propType == 0)
-        {
-            // Árbol (Tronco + Copa)
-            GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            trunk.transform.SetParent(root.transform, false);
-            trunk.transform.localPosition = new Vector3(0f, 1.2f, 0f);
-            trunk.transform.localScale = new Vector3(0.6f, 1.2f, 0.6f);
-            trunk.GetComponent<Renderer>().material.color = new Color(0.38f, 0.24f, 0.14f, 1f);
-            Destroy(trunk.GetComponent<Collider>());
-
-            GameObject foliage = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            foliage.transform.SetParent(root.transform, false);
-            foliage.transform.localPosition = new Vector3(0f, 3.1f, 0f);
-            foliage.transform.localScale = new Vector3(2.4f, 2.6f, 2.4f);
-            foliage.GetComponent<Renderer>().material.color = new Color(0.18f + zoneHueShift, 0.42f - zoneHueShift * 0.5f, 0.18f, 1f);
-            Destroy(foliage.GetComponent<Collider>());
-        }
-        else if (propType == 1)
-        {
-            // Piedra / Roca
-            GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rock.transform.SetParent(root.transform, false);
-            rock.transform.localPosition = new Vector3(0f, 0.8f, 0f);
-            rock.transform.localScale = new Vector3(2.0f, 1.5f, 1.8f);
-            rock.transform.localRotation = Quaternion.Euler(12f, 35f, 8f);
-            rock.GetComponent<Renderer>().material.color = new Color(0.42f, 0.44f, 0.46f, 1f);
-            Destroy(rock.GetComponent<Collider>());
-        }
-        else
-        {
-            // Arbusto
-            GameObject bush = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bush.transform.SetParent(root.transform, false);
-            bush.transform.localPosition = new Vector3(0f, 0.6f, 0f);
-            bush.transform.localScale = new Vector3(1.8f, 1.2f, 1.6f);
-            bush.GetComponent<Renderer>().material.color = new Color(0.24f + zoneHueShift, 0.48f - zoneHueShift * 0.4f, 0.20f, 1f);
-            Destroy(bush.GetComponent<Collider>());
-        }
-
-        return root;
-    }
-
-    private void RandomizePropAppearance(Transform prop, bool northSide)
-    {
-        float newZ = northSide ? Random.Range(16.5f, 28f) : Random.Range(-26f, -14f);
-        float randomScale = Random.Range(0.75f, 1.55f);
-        prop.position = new Vector3(prop.position.x, 0f, newZ);
-        prop.localScale = Vector3.one * randomScale;
-        prop.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+        floorTileLength = tilingX > 0.0001f
+            ? worldWidth / tilingX
+            : worldWidth;
     }
 
     void Update()
     {
-        if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+            return;
 
         HandleEnemySpawning();
         HandleTreadmillScrolling();
@@ -173,78 +150,90 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
 
     private void HandleEnemySpawning()
     {
-        // Si el Tren Enemigo está activo en las vías paralelas, pausar la aparición de zombies comunes
-        if (EnemyTrainController.Instance != null && EnemyTrainController.Instance.IsPauseZombieSpawningActive)
-        {
+        if (EnemyTrainController.Instance != null
+            && EnemyTrainController.Instance.IsPauseZombieSpawningActive)
             return;
-        }
 
-        if (enemyTypes == null) return;
+        GameManager manager = GameManager.Instance;
+        WagonController rear = manager != null
+            ? manager.GetRearActiveWagon()
+            : null;
 
-        // Escalar ligeramente la frecuencia de aparición en zonas más avanzadas para mantener el reto divertido
         int zone = RunProgressionData.State.currentZoneLevel;
-        float zoneDifficultyMult = Mathf.Max(0.5f, 1f - (zone - 1) * 0.10f);
+        float difficulty = Mathf.Max(0.5f, 1f - (zone - 1) * 0.10f);
 
         foreach (EnemySpawnSettings enemy in enemyTypes)
         {
-            if (enemy == null || enemy.enemyPrefab == null || Time.time < enemy.nextSpawnTime)
+            if (enemy == null || enemy.enemyPrefab == null
+                || Time.time < enemy.nextSpawnTime)
                 continue;
 
-            enemy.nextSpawnTime = Time.time + Mathf.Max(0.25f, enemy.spawnInterval * zoneDifficultyMult);
+            enemy.nextSpawnTime =
+                Time.time + Mathf.Max(0.25f, enemy.spawnInterval * difficulty);
 
-            Vector3 spawnPos;
-            if (spawnPoints != null && spawnPoints.Length > 0)
+            if (rear == null)
+                continue;
+
+            Bounds trainBounds = rear.GetWorldBounds();
+
+            foreach (WagonController wagon in manager.activeWagons)
             {
-                Transform pt = spawnPoints[Random.Range(0, spawnPoints.Length)];
-                spawnPos = pt.position;
-            }
-            else
-            {
-                float zSide = Random.value > 0.5f ? 14f : -18f;
-                float xPos = Random.Range(-22f, 8f);
-                spawnPos = new Vector3(xPos, 0.5f, zSide);
+                if (wagon != null && wagon.gameObject.activeInHierarchy)
+                    trainBounds.Encapsulate(wagon.GetWorldBounds());
             }
 
-            Instantiate(enemy.enemyPrefab, spawnPos, Quaternion.identity);
+            Vector2 direction = Random.insideUnitCircle.normalized;
+
+            if (direction.sqrMagnitude < 0.001f)
+                direction = Vector2.right;
+
+            float distance = trainBounds.extents.magnitude
+                + Random.Range(spawnRadius * 0.75f, spawnRadius);
+
+            Vector3 spawnPosition = new Vector3(
+                trainBounds.center.x + direction.x * distance,
+                trainBounds.min.y + spawnHeightOffset,
+                trainBounds.center.z + direction.y * distance
+            );
+
+            Instantiate(enemy.enemyPrefab, spawnPosition, Quaternion.identity);
         }
     }
 
     private void HandleTreadmillScrolling()
     {
-        float speedMult = GameManager.Instance != null
+        float speedMultiplier = GameManager.Instance != null
             ? GameManager.Instance.GetTrainScrollSpeedMultiplier()
             : 1f;
-        float currentSpeed = baseScrollSpeed * speedMult;
 
-        if (scrollingProps != null)
+        float currentSpeed = baseScrollSpeed * speedMultiplier;
+        Vector3 delta = Vector3.left * currentSpeed * Time.deltaTime;
+
+        foreach (ScrollGroup group in groups)
         {
-            for (int i = 0; i < scrollingProps.Count; i++)
+            foreach (Transform item in group.items)
             {
-                Transform prop = scrollingProps[i];
-                if (prop == null) continue;
+                if (item == null)
+                    continue;
 
-                prop.Translate(Vector3.left * currentSpeed * Time.deltaTime, Space.World);
+                item.Translate(delta, Space.World);
 
-                if (prop.position.x <= resetLimitX)
-                {
-                    Vector3 pos = prop.position;
-                    pos.x = respawnStartX + Random.Range(0f, 3.5f);
-                    prop.position = pos;
-
-                    // Si es un adorno natural, cambiar su escala, giro y profundidad Z al reciclarse para que nunca se vea repetitivo
-                    if (randomizeOnWrapProps != null && randomizeOnWrapProps.Contains(prop))
-                    {
-                        bool isNorth = prop.position.z > 5f;
-                        RandomizePropAppearance(prop, isNorth);
-                    }
-                }
+                if (item.position.x < group.wrapX)
+                    item.position += Vector3.right * group.span;
             }
         }
 
-        if (floorRendererToScrollUV != null && floorRendererToScrollUV.material != null)
+        if (floorRendererToScrollUV != null && floorTileLength > 0.01f)
         {
-            currentUVOffset += uvScrollDirection * (currentSpeed * 0.05f) * Time.deltaTime;
-            floorRendererToScrollUV.material.mainTextureOffset = currentUVOffset;
+            currentUVOffsetX +=
+                floorScrollSign * currentSpeed / floorTileLength * Time.deltaTime;
+
+            currentUVOffsetX = Mathf.Repeat(currentUVOffsetX, 1f);
+
+            floorRendererToScrollUV.material.mainTextureOffset = new Vector2(
+                currentUVOffsetX,
+                floorRendererToScrollUV.material.mainTextureOffset.y
+            );
         }
     }
 }

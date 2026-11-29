@@ -671,7 +671,7 @@ Transform:
   m_GameObject: {fileID: 8871773992570484697}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.19628, y: 0.9, z: -3.42}
+  m_LocalPosition: {x: -0.19628, y: 0.6, z: -3.42}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -698,10 +698,14 @@ MonoBehaviour:
   isLocomotive: 0
   maxHealth: 150
   currentHealth: 0
+  targetYPosition: 0.6
+  targetZPosition: 2.1
   turretHeightOffset: 1.6
   turretSlots:
   - {fileID: 0}
   - {fileID: 0}
+  detachedSpeed: 14
+  detachedDespawnX: -60
 --- !u!1 &9069762587971123569
 GameObject:
   m_ObjectHideFlags: 0

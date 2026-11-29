@@ -3,10 +3,10 @@ using UnityEngine;
 
 public class CardDeckManager : MonoBehaviour
 {
-    [Header("Mano actual (tiempos y probabilidades: ver BALANCE en GameManager)")]
+    [Header("Mano actual")]
     public List<EnumCardType> currentHand = new List<EnumCardType>();
 
-    [Header("Prefabs para Instanciar con las Cartas")]
+    [Header("Prefabs")]
     [SerializeField] private GameObject turret1AreaPrefab;
     [SerializeField] private GameObject turret2RapidPrefab;
     [SerializeField] private GameObject turret3HeavyPrefab;
@@ -16,25 +16,30 @@ public class CardDeckManager : MonoBehaviour
 
     [Header("Ajustes de Spawneo de Vagones")]
     [SerializeField] private float couplingGapX = 0.25f;
-    [Tooltip("Posición Z exacta donde se colocará cada vagón nuevo (0 por defecto)")]
     [SerializeField] private float targetWagonZ = 0f;
 
-    [Header("Debug de pruebas")]
+    [Header("Debug")]
     [SerializeField] private bool enableDebugKeys = true;
 
     private int selectedHandIndex = -1;
-    private float turretCardTimer = 0f;
-    private float wagonCardTimer = 0f;
+    private float turretCardTimer;
+    private float wagonCardTimer;
     private Camera mainCam;
     private int lastGuiButtonClickFrame = -1;
 
-    // Balance values come from GameManager (fallbacks if it is missing)
-    int MaxCargoWagons => GameManager.Instance != null ? GameManager.Instance.maxCargoWagons : 10;
-    int MaxCardsInHand => GameManager.Instance != null ? GameManager.Instance.maxCardsInHand : 4;
-    float TurretCardInterval => GameManager.Instance != null ? GameManager.Instance.turretCardInterval : 6f;
-    float WagonCardInterval => GameManager.Instance != null ? GameManager.Instance.wagonCardInterval : 15f;
+    private int MaxCargoWagons =>
+        GameManager.Instance != null ? GameManager.Instance.maxCargoWagons : 10;
 
-    private readonly EnumCardType[] allTurretCards = new EnumCardType[]
+    private int MaxCardsInHand =>
+        GameManager.Instance != null ? GameManager.Instance.maxCardsInHand : 4;
+
+    private float TurretCardInterval =>
+        GameManager.Instance != null ? GameManager.Instance.turretCardInterval : 6f;
+
+    private float WagonCardInterval =>
+        GameManager.Instance != null ? GameManager.Instance.wagonCardInterval : 15f;
+
+    private readonly EnumCardType[] allTurretCards =
     {
         EnumCardType.Turret1_Area,
         EnumCardType.Turret2_Rapid,
@@ -54,66 +59,90 @@ public class CardDeckManager : MonoBehaviour
     {
         mainCam = Camera.main;
 
-        int starting = GameManager.Instance != null ? GameManager.Instance.startingCards : 2;
-        bool onlyTurrets = GameManager.Instance != null && GameManager.Instance.startingHandOnlyTurrets;
+        int startingCards = GameManager.Instance != null
+            ? GameManager.Instance.startingCards
+            : 2;
 
-        for (int i = 0; i < starting; i++)
+        bool onlyTurrets = GameManager.Instance != null
+            && GameManager.Instance.startingHandOnlyTurrets;
+
+        for (int i = 0; i < startingCards; i++)
         {
-            if (onlyTurrets) AddRandomTurretCard();
-            else AddRandomCardToHand();
+            if (onlyTurrets)
+                AddRandomTurretCard();
+            else
+                AddRandomCardToHand();
         }
     }
 
     void Update()
     {
-        if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
-        if (mainCam == null) mainCam = Camera.main;
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+            return;
+
+        if (mainCam == null)
+            mainCam = Camera.main;
 
         UpdateCardTimers();
 
         if (enableDebugKeys)
         {
-            if (Input.GetKeyDown(KeyCode.F1)) currentHand.Add(EnumCardType.NewWagon);
-            if (Input.GetKeyDown(KeyCode.F2)) AddRandomTurretCard();
-            if (Input.GetKeyDown(KeyCode.F3)) { currentHand.Clear(); selectedHandIndex = -1; }
+            if (Input.GetKeyDown(KeyCode.F1))
+                currentHand.Add(EnumCardType.NewWagon);
+
+            if (Input.GetKeyDown(KeyCode.F2))
+                AddRandomTurretCard();
+
+            if (Input.GetKeyDown(KeyCode.F3))
+            {
+                currentHand.Clear();
+                selectedHandIndex = -1;
+            }
         }
 
-        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) SelectCard(0);
-        if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) SelectCard(1);
-        if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) SelectCard(2);
-        if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) SelectCard(3);
+        if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
+            SelectCard(0);
+        else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2))
+            SelectCard(1);
+        else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3))
+            SelectCard(2);
+        else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4))
+            SelectCard(3);
 
         if (Input.GetMouseButtonDown(1))
-        {
             selectedHandIndex = -1;
-        }
 
-        bool mouseOverHud = Input.mousePosition.x < 900f && (Screen.height - Input.mousePosition.y) < 270f;
-        bool mouseOverCamBtn = Input.mousePosition.x > (Screen.width - 570f) && (Screen.height - Input.mousePosition.y) < 85f;
+        bool overHud = Input.mousePosition.x < 900f
+            && Screen.height - Input.mousePosition.y < 270f;
 
-        if (Input.GetMouseButtonDown(0) && !mouseOverHud && !mouseOverCamBtn && Time.frameCount > lastGuiButtonClickFrame)
+        bool overCameraButton = Input.mousePosition.x > Screen.width - 570f
+            && Screen.height - Input.mousePosition.y < 85f;
+
+        if (Input.GetMouseButtonDown(0)
+            && !overHud
+            && !overCameraButton
+            && Time.frameCount > lastGuiButtonClickFrame
+            && selectedHandIndex >= 0
+            && selectedHandIndex < currentHand.Count)
         {
-            if (selectedHandIndex >= 0 && selectedHandIndex < currentHand.Count)
-            {
-                TryUseSelectedCard();
-            }
+            TryUseSelectedCard();
         }
     }
 
-    // Two independent conveyor belts. If the hand is full the timer waits,
-    // so the card arrives as soon as a slot frees up.
     private void UpdateCardTimers()
     {
         turretCardTimer += Time.deltaTime;
         wagonCardTimer += Time.deltaTime;
 
-        if (turretCardTimer >= TurretCardInterval && currentHand.Count < MaxCardsInHand)
+        if (turretCardTimer >= TurretCardInterval
+            && currentHand.Count < MaxCardsInHand)
         {
             turretCardTimer = 0f;
             AddRandomTurretCard();
         }
 
-        if (wagonCardTimer >= WagonCardInterval && currentHand.Count < MaxCardsInHand
+        if (wagonCardTimer >= WagonCardInterval
+            && currentHand.Count < MaxCardsInHand
             && GetCurrentCargoWagonCount() < MaxCargoWagons)
         {
             wagonCardTimer = 0f;
@@ -123,61 +152,62 @@ public class CardDeckManager : MonoBehaviour
 
     private int GetCurrentCargoWagonCount()
     {
-        if (GameManager.Instance == null) return 0;
-        int count = 0;
-        foreach (var w in GameManager.Instance.activeWagons)
-        {
-            if (w != null && !w.IsLocomotive) count++;
-        }
-        return count;
+        return GameManager.Instance != null
+            ? GameManager.Instance.CargoWagonCount
+            : 0;
     }
 
-    // Starting hand: mix of wagon and turret cards (faster belt = more likely)
     private void AddRandomCardToHand()
     {
-        bool canAddMoreWagons = GetCurrentCargoWagonCount() < MaxCargoWagons;
+        bool canAddWagon = GetCurrentCargoWagonCount() < MaxCargoWagons;
+
         float wagonRate = 1f / Mathf.Max(0.1f, WagonCardInterval);
         float turretRate = 1f / Mathf.Max(0.1f, TurretCardInterval);
         float wagonChance = wagonRate / (wagonRate + turretRate);
 
-        if (canAddMoreWagons && Random.value < wagonChance)
-        {
+        if (canAddWagon && Random.value < wagonChance)
             currentHand.Add(EnumCardType.NewWagon);
-            return;
-        }
-        AddRandomTurretCard();
+        else
+            AddRandomTurretCard();
     }
 
     private void AddRandomTurretCard()
     {
-        float total = 0f;
+        float totalWeight = 0f;
+
         if (GameManager.Instance != null)
         {
-            foreach (EnumCardType t in allTurretCards)
-                total += GameManager.Instance.GetTuning(t).cardWeight;
+            foreach (EnumCardType type in allTurretCards)
+                totalWeight += GameManager.Instance.GetTuning(type).cardWeight;
         }
 
-        EnumCardType picked;
-        if (total <= 0f)
+        if (totalWeight <= 0f)
         {
-            picked = allTurretCards[Random.Range(0, allTurretCards.Length)];
+            currentHand.Add(allTurretCards[Random.Range(0, allTurretCards.Length)]);
+            return;
         }
-        else
+
+        float roll = Random.value * totalWeight;
+        EnumCardType picked = allTurretCards[allTurretCards.Length - 1];
+
+        foreach (EnumCardType type in allTurretCards)
         {
-            float roll = Random.value * total;
-            picked = allTurretCards[allTurretCards.Length - 1];
-            foreach (EnumCardType t in allTurretCards)
+            roll -= GameManager.Instance.GetTuning(type).cardWeight;
+
+            if (roll <= 0f)
             {
-                roll -= GameManager.Instance.GetTuning(t).cardWeight;
-                if (roll <= 0f) { picked = t; break; }
+                picked = type;
+                break;
             }
         }
+
         currentHand.Add(picked);
     }
 
     public void SelectCard(int handIndex)
     {
-        if (handIndex < 0 || handIndex >= currentHand.Count) return;
+        if (handIndex < 0 || handIndex >= currentHand.Count)
+            return;
 
         selectedHandIndex = handIndex;
         EnumCardType chosen = currentHand[handIndex];
@@ -185,25 +215,30 @@ public class CardDeckManager : MonoBehaviour
         if (chosen == EnumCardType.NewWagon)
         {
             if (TryAttachNewWagon())
-            {
                 RemoveCardAt(handIndex);
-            }
+
             return;
         }
 
-        Debug.Log($"[Mazo] Carta seleccionada [{handIndex + 1}]: {chosen}. Haz clic sobre el techo de un vagón para colocarla.");
+        Debug.Log(
+            $"[Mazo] Carta seleccionada [{handIndex + 1}]: {chosen}. " +
+            "Haz clic sobre el techo de un vagón para colocarla."
+        );
     }
 
     private void RemoveCardAt(int index)
     {
-        if (index < 0 || index >= currentHand.Count) return;
+        if (index < 0 || index >= currentHand.Count)
+            return;
+
         currentHand.RemoveAt(index);
         selectedHandIndex = -1;
     }
 
     private void TryUseSelectedCard()
     {
-        if (selectedHandIndex < 0 || selectedHandIndex >= currentHand.Count) return;
+        if (selectedHandIndex < 0 || selectedHandIndex >= currentHand.Count)
+            return;
 
         EnumCardType card = currentHand[selectedHandIndex];
 
@@ -213,35 +248,49 @@ public class CardDeckManager : MonoBehaviour
             return;
         }
 
+        if (mainCam == null)
+        {
+            Debug.LogWarning("[Mazo] No se encontró una cámara principal.");
+            return;
+        }
+
         Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
-        RaycastHit[] hits = Physics.RaycastAll(ray, 300f, ~0, QueryTriggerInteraction.Collide);
+        RaycastHit[] hits = Physics.RaycastAll(
+            ray, 300f, ~0, QueryTriggerInteraction.Collide);
 
         foreach (RaycastHit hit in hits)
         {
-            TurretSlotMarker slotMarker = hit.collider.GetComponent<TurretSlotMarker>();
-            if (slotMarker != null && slotMarker.ParentWagon != null && !slotMarker.ParentWagon.IsLocomotive)
+            TurretSlotMarker marker = hit.collider.GetComponent<TurretSlotMarker>();
+
+            if (marker == null || marker.ParentWagon == null
+                || marker.ParentWagon.IsLocomotive)
+                continue;
+
+            GameObject prefab = GetPrefabForCard(card);
+
+            if (prefab != null
+                && marker.ParentWagon.PlaceTurret(marker.SlotIndex, prefab))
             {
-                GameObject prefabToPlace = GetPrefabForCard(card);
-                if (prefabToPlace != null && slotMarker.ParentWagon.PlaceTurret(slotMarker.SlotIndex, prefabToPlace))
-                {
-                    RemoveCardAt(selectedHandIndex);
-                    return;
-                }
+                RemoveCardAt(selectedHandIndex);
+                return;
             }
         }
 
         foreach (RaycastHit hit in hits)
         {
-            WagonController wagon = hit.collider.GetComponentInParent<WagonController>();
-            if (wagon != null && !wagon.IsLocomotive)
+            WagonController wagon =
+                hit.collider.GetComponentInParent<WagonController>();
+
+            if (wagon == null || wagon.IsLocomotive)
+                continue;
+
+            GameObject prefab = GetPrefabForCard(card);
+            int slotIndex = wagon.GetClosestSlotIndex(hit.point);
+
+            if (prefab != null && wagon.PlaceTurret(slotIndex, prefab))
             {
-                int slotIdx = wagon.GetClosestSlotIndex(hit.point);
-                GameObject prefabToPlace = GetPrefabForCard(card);
-                if (prefabToPlace != null && wagon.PlaceTurret(slotIdx, prefabToPlace))
-                {
-                    RemoveCardAt(selectedHandIndex);
-                    return;
-                }
+                RemoveCardAt(selectedHandIndex);
+                return;
             }
         }
     }
@@ -261,81 +310,140 @@ public class CardDeckManager : MonoBehaviour
 
     private bool TryAttachNewWagon()
     {
-        if (GameManager.Instance == null || cargoWagonPrefab == null)
+        GameManager manager = GameManager.Instance;
+
+        if (manager == null)
         {
-            Debug.LogWarning("[Tren] Asigna 'Cargo Wagon Prefab' en el Inspector de CardDeckManager.");
+            Debug.LogWarning("[Tren] No se encontró GameManager.");
             return false;
         }
 
-        WagonController[] allSceneWagons = FindObjectsByType<WagonController>(FindObjectsSortMode.None);
-        foreach (WagonController sw in allSceneWagons)
+        if (cargoWagonPrefab == null)
         {
-            if (sw != null)
+            Debug.LogWarning("[Tren] Asigna Cargo Wagon Prefab en CardDeckManager.");
+            return false;
+        }
+
+        if (!cargoWagonPrefab.activeSelf)
+        {
+            Debug.LogWarning("[Tren] El prefab de vagón debe estar activo.");
+            return false;
+        }
+
+        if (!manager.CanAddCargoWagon())
+        {
+            Debug.Log(
+                $"[Tren] Límite máximo de vagones alcanzado " +
+                $"({manager.CargoWagonCount}/{MaxCargoWagons})."
+            );
+            return false;
+        }
+
+        WagonController locomotive = null;
+
+        foreach (WagonController wagon in manager.activeWagons)
+        {
+            if (wagon == null || !wagon.gameObject.activeInHierarchy
+                || !wagon.IsLocomotive)
+                continue;
+
+            if (locomotive == null
+                || wagon.GetWorldBounds().min.x < locomotive.GetWorldBounds().min.x)
             {
-                GameManager.Instance.RegisterWagon(sw);
+                locomotive = wagon;
             }
         }
 
-        int currentCargoCount = 0;
-        WagonController leftmostWagon = null;
-        float minCenterX = float.MaxValue;
-
-        foreach (WagonController w in allSceneWagons)
+        if (locomotive == null)
         {
-            if (w == null) continue;
-            if (!w.IsLocomotive) currentCargoCount++;
-
-            Bounds wb = w.GetWorldBounds();
-            if (wb.center.x < minCenterX)
-            {
-                minCenterX = wb.center.x;
-                leftmostWagon = w;
-            }
-        }
-
-        if (leftmostWagon == null)
-        {
-            Debug.LogWarning("[Tren] No se encontró ningún vagón base en la escena.");
+            Debug.LogWarning(
+                "[Tren] No se encontró una locomotora activa. " +
+                "Marca Is Locomotive en su WagonController."
+            );
             return false;
         }
 
-        if (currentCargoCount >= MaxCargoWagons)
-        {
-            Debug.Log($"[Tren] Límite máximo de vagones alcanzado ({currentCargoCount}/{MaxCargoWagons}).");
-            return false;
-        }
+        int newNumber = manager.CargoWagonCount + 1;
+        float gap = Mathf.Max(0f, couplingGapX);
 
-        Bounds tailBounds = leftmostWagon.GetWorldBounds();
-        float wagonLengthX = Mathf.Max(8f, tailBounds.size.x);
-        float stepDistanceX = wagonLengthX + couplingGapX;
-
-        Vector3 spawnPos = new Vector3(
-            leftmostWagon.transform.position.x - stepDistanceX,
-            leftmostWagon.transform.position.y,
-            targetWagonZ
+        GameObject newObject = Instantiate(
+            cargoWagonPrefab,
+            locomotive.transform.position,
+            locomotive.transform.rotation
         );
 
-        GameObject newWagonObj = Instantiate(cargoWagonPrefab, spawnPos, leftmostWagon.transform.rotation);
-        newWagonObj.name = $"{cargoWagonPrefab.name} ({currentCargoCount + 1})";
+        newObject.name = $"{cargoWagonPrefab.name} ({newNumber})";
 
-        WagonController newWagon = newWagonObj.GetComponent<WagonController>();
-        if (newWagon == null) newWagon = newWagonObj.AddComponent<WagonController>();
+        WagonController newWagon = newObject.GetComponent<WagonController>();
+        if (newWagon == null)
+            newWagon = newObject.AddComponent<WagonController>();
 
         newWagon.SetAsCargoWagon();
         newWagon.AlignChildMeshToZ(targetWagonZ);
-        newWagon.CreateOrRefreshRoofSlots();
 
-        GameManager.Instance.RegisterWagon(newWagon);
+        if (newWagon.turretSlots == null
+            || newWagon.turretSlots.Length != 2
+            || newWagon.turretSlots[0] == null
+            || newWagon.turretSlots[1] == null)
+        {
+            newWagon.CreateOrRefreshRoofSlots();
+        }
 
-        Debug.Log($"[Tren] Vagón #{currentCargoCount + 1} '{newWagonObj.name}' creado detrás de '{leftmostWagon.name}' en Posición: {newWagonObj.transform.position}");
+        Bounds newBounds = newWagon.GetWorldBounds();
+        Bounds locomotiveBounds = locomotive.GetWorldBounds();
+
+        float newFrontX = locomotiveBounds.min.x - gap;
+        float newRearX = newFrontX - newBounds.size.x;
+        float shiftDistance = newBounds.size.x + gap;
+
+        PlayerMove player = FindFirstObjectByType<PlayerMove>();
+        bool movePlayer = false;
+
+        foreach (WagonController wagon in manager.activeWagons)
+        {
+            if (wagon == null || wagon.IsLocomotive
+                || !wagon.gameObject.activeInHierarchy)
+                continue;
+
+            Bounds bounds = wagon.GetWorldBounds();
+
+            if (player != null && !player.transform.IsChildOf(wagon.transform))
+            {
+                Vector3 p = player.transform.position;
+
+                if (p.x >= bounds.min.x && p.x <= bounds.max.x
+                    && p.z >= bounds.min.z && p.z <= bounds.max.z
+                    && p.y >= bounds.min.y && p.y <= bounds.max.y + 3f)
+                {
+                    movePlayer = true;
+                }
+            }
+
+            wagon.transform.position += Vector3.left * shiftDistance;
+        }
+
+        if (movePlayer)
+            player.transform.position += Vector3.left * shiftDistance;
+
+        newObject.transform.position += Vector3.right * (newRearX - newBounds.min.x);
+
+        manager.RegisterWagon(newWagon);
+
+        Debug.Log(
+            $"[Tren] Vagón #{newNumber} creado detrás de {locomotive.name} " +
+            $"en {newObject.transform.position}."
+        );
+
         return true;
     }
 
     private void InitStyles()
     {
-        if (boxStyle != null) return;
+        if (boxStyle != null)
+            return;
 
         boxStyle = new GUIStyle(GUI.skin.box);
+
         titleStyle = new GUIStyle(GUI.skin.label)
         {
             fontSize = 22,
@@ -378,34 +486,54 @@ public class CardDeckManager : MonoBehaviour
 
     void OnGUI()
     {
-        if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+            return;
+
         InitStyles();
         GUIUtility.keyboardControl = 0;
 
-        Event e = Event.current;
-        if (e != null && e.type == EventType.KeyDown && (GameManager.Instance == null || !GameManager.Instance.isPaused))
-        {
-            if (e.keyCode == KeyCode.Alpha1 || e.keyCode == KeyCode.Keypad1) { SelectCard(0); e.Use(); }
-            else if (e.keyCode == KeyCode.Alpha2 || e.keyCode == KeyCode.Keypad2) { SelectCard(1); e.Use(); }
-            else if (e.keyCode == KeyCode.Alpha3 || e.keyCode == KeyCode.Keypad3) { SelectCard(2); e.Use(); }
-            else if (e.keyCode == KeyCode.Alpha4 || e.keyCode == KeyCode.Keypad4) { SelectCard(3); e.Use(); }
-        }
-
         GUI.Box(new Rect(15, 15, 900, 260), "", boxStyle);
-        GUI.Label(new Rect(25, 20, 880, 30), "TREN 2112 — HUD DE GREYBOX (Hito 2 · First Playable)", titleStyle);
+        GUI.Label(
+            new Rect(25, 20, 880, 30),
+            "TREN 2112 — HUD DE GREYBOX (Hito 2 · First Playable)",
+            titleStyle
+        );
 
         if (GameManager.Instance != null)
         {
             float progress = GameManager.Instance.GetRouteProgressNormalized() * 100f;
-            string mode = GameManager.Instance.isWeaponOverchargeActive ? "SOBRECARGA TORRETAS" : "ACELERACIÓN";
+            string mode = GameManager.Instance.isWeaponOverchargeActive
+                ? "SOBRECARGA TORRETAS"
+                : "ACELERACIÓN";
 
-            GUI.Label(new Rect(30, 54, 860, 26), $"Progreso a San Paula: {progress:F0}%   |   Modo [Q]: {mode}   |   Cámara [V]: Cambiar Vista", labelStyle);
-            GUI.Label(new Rect(30, 82, 860, 26), $"Sacrificar último vagón: [G]   |   Vagones de carga: {GetCurrentCargoWagonCount()}/{MaxCargoWagons}   |   Pausa: [ESC]", labelStyle);
+            GUI.Label(
+                new Rect(30, 54, 860, 26),
+                $"Progreso a San Paula: {progress:F0}%   |   Modo [Q]: {mode}   |   Cámara [V]: Cambiar Vista",
+                labelStyle
+            );
+
+            GUI.Label(
+                new Rect(30, 82, 860, 26),
+                $"Sacrificar último vagón: [G]   |   Vagones de carga: {GetCurrentCargoWagonCount()}/{MaxCargoWagons}   |   Pausa: [ESC]",
+                labelStyle
+            );
         }
 
-        string debugHint = enableDebugKeys ? "   |   DEBUG: [F1] +Vagón  [F2] +Torreta  [F3] Vaciar" : "";
-        GUI.Label(new Rect(30, 112, 860, 24), "CONTROLES: [WASD] Moverse  |  [Click Izq] Disparar  |  [X] Recargar  |  [V / Botón Der.] Vista General" + debugHint, controlsStyle);
-        GUI.Label(new Rect(30, 140, 860, 26), "Cartas en mano (Presiona [1-4] o haz clic en el botón, luego clic en el techo del vagón):", labelStyle);
+        string debugHint = enableDebugKeys
+            ? "   |   DEBUG: [F1] +Vagón  [F2] +Torreta  [F3] Vaciar"
+            : "";
+
+        GUI.Label(
+            new Rect(30, 112, 860, 24),
+            "CONTROLES: [WASD] Moverse  |  [Click Izq] Disparar  |  [X] Recargar  |  [V / Botón Der.] Vista General" + debugHint,
+            controlsStyle
+        );
+
+        GUI.Label(
+            new Rect(30, 140, 860, 26),
+            "Cartas en mano (Presiona [1-4] o haz clic en el botón):",
+            labelStyle
+        );
 
         for (int i = 0; i < currentHand.Count; i++)
         {
@@ -413,17 +541,19 @@ public class CardDeckManager : MonoBehaviour
                 ? "Nuevo Vagón"
                 : currentHand[i].ToString().Split('_')[0];
 
-            bool isSelected = (i == selectedHandIndex);
-            string prefix = isSelected ? ">> [" : "[";
-            string suffix = isSelected ? "] <<" : "]";
-            GUIStyle styleToUse = isSelected ? selectedButtonStyle : buttonStyle;
+            bool selected = i == selectedHandIndex;
+            string prefix = selected ? ">> [" : "[";
+            string suffix = selected ? "] <<" : "]";
+            GUIStyle style = selected ? selectedButtonStyle : buttonStyle;
 
-            if (GUI.Button(new Rect(30 + (i * 210), 174, 200, 62), $"{prefix}{i + 1}: {cardLabel}{suffix}", styleToUse))
+            if (GUI.Button(
+                new Rect(30 + i * 210, 174, 200, 62),
+                $"{prefix}{i + 1}: {cardLabel}{suffix}",
+                style))
             {
                 lastGuiButtonClickFrame = Time.frameCount;
                 SelectCard(i);
             }
         }
-
     }
 }

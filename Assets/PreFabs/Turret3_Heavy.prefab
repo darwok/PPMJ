@@ -384,12 +384,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aeb547713d618414f8fa78b3ac23d667, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Turret
-  turretType: 1
-  range: 20
-  fireRate: 1.8
-  damage: 60
+  turretType: 2
+  range: 50
+  fireRate: 8
+  damage: 400
   isAreaDamage: 0
   areaRadius: 6
+  baseWaterKnockbackForce: 3.5
   bulletPrefab: {fileID: 2681354327679723590, guid: d436de5707ac3984fa52ebb216a33d25, type: 3}
   firePoint: {fileID: 1156701618764993993}
 --- !u!1 &5935896466473057230

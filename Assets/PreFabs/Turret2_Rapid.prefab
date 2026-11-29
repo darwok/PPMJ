@@ -161,7 +161,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Turret
   turretType: 1
-  range: 15
+  range: 30
   fireRate: 1
   damage: 1
   isAreaDamage: 0

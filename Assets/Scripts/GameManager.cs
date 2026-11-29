@@ -19,14 +19,25 @@ public class GameManager : MonoBehaviour
 
     [Header("Referencias de Sistemas")]
     public CardDeckManager cardDeckManager;
-    [Tooltip("Opcional (en StartMenu): arrastra aquí el botón de 'Continuar Partida' para oscurecerlo/desactivarlo si no hay datos guardados")]
     public Button continueSavedGameButton;
 
-    [Header("Lista de Vagones Activos (Ordenados de Punta a Cola)")]
+    [Header("Tren Inicial")]
+    [SerializeField] private GameObject locomotivePrefab;
+    [SerializeField] private GameObject startingCargoWagonPrefab;
+    [Tooltip("Si está desactivado, la locomotora aparece en la posición de su prefab")]
+    [SerializeField] private bool overrideLocomotivePosition = false;
+    [SerializeField] private Vector3 locomotiveStartPosition = Vector3.zero;
+    [Min(0f)]
+    [SerializeField] private float startingCouplingGapX = 0.25f;
+
+    [Header("Pisos Interiores")]
+    [Tooltip("Texto que debe contener el nombre del hijo con el collider del piso (sin distinguir mayúsculas)")]
+    [SerializeField] private string locomotiveFloorName = "Floor";
+    [SerializeField] private string cargoFloorName = "Floor";
+
+    [Header("Lista de Vagones Activos")]
     public List<WagonController> activeWagons = new List<WagonController>();
     public Transform currentTarget;
-
-    // ================= BALANCE (edit these in the Inspector, even in Play Mode) =================
 
     [Header("BALANCE - Vagones")]
     [Min(1)] public int maxCargoWagons = 10;
@@ -34,9 +45,7 @@ public class GameManager : MonoBehaviour
     [Min(1)] public float locomotiveMaxHealth = 150f;
 
     [Header("BALANCE - Cartas")]
-    [Tooltip("Segundos entre cartas de TORRETA")]
     [Min(0.5f)] public float turretCardInterval = 6f;
-    [Tooltip("Segundos entre cartas de NUEVO VAGÓN (pon un número enorme para desactivar)")]
     [Min(0.5f)] public float wagonCardInterval = 15f;
     [Range(1, 4)] public int maxCardsInHand = 4;
     [Range(0, 4)] public int startingCards = 2;
@@ -60,19 +69,18 @@ public class GameManager : MonoBehaviour
     [SerializeField] private float speedMultiplierWhenAccelerating = 1.35f;
     [SerializeField] private float speedMultiplierWhenOvercharged = 0.85f;
 
-    // ===========================================================================================
+    private float currentRouteTime;
+    private bool gameEnded;
+    private bool showingInlineLevelSummary;
 
-    private float currentRouteTime = 0f;
-    private bool gameEnded = false;
-    private bool showingInlineLevelSummary = false;
-    public bool isPaused = false;
+    public bool isPaused;
 
     [Header("Modo de energía (Tecla Q)")]
-    public bool isWeaponOverchargeActive = false;
+    public bool isWeaponOverchargeActive;
 
     [Header("Bonos Adicionales en Partida")]
-    public float globalAttackSpeedBonus = 0f;
-    public float globalAttackRangeBonus = 0f;
+    public float globalAttackSpeedBonus;
+    public float globalAttackRangeBonus;
 
     [Header("Nombres de Escenas")]
     [SerializeField] private string startMenuScene = "StartMenu";
@@ -81,7 +89,143 @@ public class GameManager : MonoBehaviour
     [SerializeField] private string victoryScene = "Victory";
     [SerializeField] private string gameOverScene = "GameOver";
 
-    // ---------- Balance helpers used by other scripts ----------
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        Instance = this;
+        Time.timeScale = 1f;
+
+        if (cardDeckManager == null)
+            cardDeckManager = GetComponent<CardDeckManager>();
+    }
+
+    void Start()
+    {
+        if (cardDeckManager == null)
+            cardDeckManager = FindFirstObjectByType<CardDeckManager>();
+
+        RefreshContinueButtonState();
+
+        if (SceneManager.GetActiveScene().name == gameScene)
+            SpawnStartingTrain();
+
+        if (activeWagons.Count == 0)
+            activeWagons.AddRange(
+                FindObjectsByType<WagonController>(FindObjectsSortMode.InstanceID));
+
+        UpdatePrimaryTarget();
+    }
+
+    private void SpawnStartingTrain()
+    {
+        if (FindObjectsByType<WagonController>(FindObjectsSortMode.None).Length > 0)
+        {
+            Debug.LogError(
+                "[Tren] Hay vagones en la escena. Elimínalos para generar el tren inicial.",
+                this);
+            return;
+        }
+
+        PlayerMove player = FindFirstObjectByType<PlayerMove>();
+
+        if (player == null || locomotivePrefab == null || startingCargoWagonPrefab == null)
+        {
+            Debug.LogError(
+                "[Tren] Asigna ambos prefabs en GameManager y añade PlayerMove a la escena.",
+                this);
+            return;
+        }
+
+        if (!locomotivePrefab.activeSelf || !startingCargoWagonPrefab.activeSelf)
+        {
+            Debug.LogError("[Tren] Ambos prefabs del tren deben estar activos.", this);
+            return;
+        }
+
+        Vector3 locomotivePosition = overrideLocomotivePosition
+            ? locomotiveStartPosition
+            : locomotivePrefab.transform.position;
+
+        GameObject locomotiveObject = Instantiate(
+            locomotivePrefab, locomotivePosition, locomotivePrefab.transform.rotation);
+
+        WagonController locomotive = locomotiveObject.GetComponent<WagonController>();
+
+        if (locomotive == null || !locomotive.IsLocomotive)
+        {
+            Debug.LogError(
+                "[Tren] La locomotora necesita WagonController con Is Locomotive activado.",
+                locomotiveObject);
+            Destroy(locomotiveObject);
+            return;
+        }
+
+        Vector3 prefabPosition = startingCargoWagonPrefab.transform.position;
+        GameObject cargoObject = Instantiate(
+            startingCargoWagonPrefab,
+            new Vector3(locomotiveObject.transform.position.x, prefabPosition.y, prefabPosition.z),
+            startingCargoWagonPrefab.transform.rotation);
+
+        WagonController cargo = cargoObject.GetComponent<WagonController>();
+
+        if (cargo == null)
+        {
+            Debug.LogError(
+                "[Tren] El prefab de carga necesita WagonController.", cargoObject);
+            Destroy(cargoObject);
+            Destroy(locomotiveObject);
+            return;
+        }
+
+        cargo.SetAsCargoWagon();
+
+        if (cargo.turretSlots == null || cargo.turretSlots.Length != 2
+            || cargo.turretSlots[0] == null || cargo.turretSlots[1] == null)
+        {
+            cargo.CreateOrRefreshRoofSlots();
+        }
+
+        Bounds locomotiveBounds = locomotive.GetWorldBounds();
+        Bounds cargoBounds = cargo.GetWorldBounds();
+
+        float frontX = locomotiveBounds.min.x - Mathf.Max(0f, startingCouplingGapX);
+        cargoObject.transform.position += Vector3.right * (frontX - cargoBounds.max.x);
+
+        RegisterWagon(locomotive);
+        RegisterWagon(cargo);
+
+        if (!player.PlaceOnWagon(cargo))
+        {
+            Debug.LogError(
+                "[Tren] No se pudo colocar al jugador sobre el piso del vagón.",
+                this);
+        }
+    }
+
+    public Collider GetWagonFloor(WagonController wagon)
+    {
+        if (wagon == null) return null;
+
+        string floorName = (wagon.IsLocomotive ? locomotiveFloorName : cargoFloorName)
+            .ToLowerInvariant();
+
+        foreach (Collider col in wagon.GetComponentsInChildren<Collider>())
+        {
+            if (!col.enabled || !col.gameObject.activeInHierarchy
+                || col.GetComponentInParent<TurretSlotMarker>() != null)
+                continue;
+
+            if (col.gameObject.name.ToLowerInvariant().Contains(floorName))
+                return col;
+        }
+
+        return null;
+    }
 
     public TurretTuning GetTuning(EnumCardType type)
     {
@@ -96,10 +240,10 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Final multipliers for a given turret type (global x per-type)
     public float GetFireRateFor(EnumCardType type)
     {
-        return GetTurretFireRateMultiplier() * globalFireRateMultiplier * GetTuning(type).fireRateMultiplier;
+        return GetTurretFireRateMultiplier() * globalFireRateMultiplier
+            * GetTuning(type).fireRateMultiplier;
     }
 
     public float GetDamageFor(EnumCardType type)
@@ -117,8 +261,8 @@ public class GameManager : MonoBehaviour
         get
         {
             int count = 0;
-            foreach (WagonController w in activeWagons)
-                if (w != null && !w.IsLocomotive) count++;
+            foreach (WagonController wagon in activeWagons)
+                if (wagon != null && !wagon.IsLocomotive) count++;
             return count;
         }
     }
@@ -128,88 +272,63 @@ public class GameManager : MonoBehaviour
         return CargoWagonCount < maxCargoWagons;
     }
 
-    // ---------- Unity ----------
-
-    void Awake()
+    public WagonController GetRearActiveWagon()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
-        Instance = this;
-        Time.timeScale = 1f;
+        WagonController rear = null;
+        float minX = float.MaxValue;
 
-        if (cardDeckManager == null)
+        foreach (WagonController wagon in activeWagons)
         {
-            cardDeckManager = GetComponent<CardDeckManager>();
-        }
-    }
+            if (wagon == null || !wagon.gameObject.activeInHierarchy) continue;
 
-    void Start()
-    {
-        if (cardDeckManager == null)
-        {
-            cardDeckManager = FindFirstObjectByType<CardDeckManager>();
+            float x = wagon.GetWorldBounds().min.x;
+            if (x < minX)
+            {
+                minX = x;
+                rear = wagon;
+            }
         }
 
-        RefreshContinueButtonState();
-
-        if (activeWagons.Count == 0)
-        {
-            activeWagons.AddRange(FindObjectsByType<WagonController>(FindObjectsSortMode.InstanceID));
-        }
-        UpdatePrimaryTarget();
+        return rear;
     }
 
     public void RefreshContinueButtonState()
     {
-        if (continueSavedGameButton != null)
-        {
-            bool hasSave = RunProgressionData.HasSavedRun();
-            continueSavedGameButton.interactable = hasSave;
+        if (continueSavedGameButton == null) return;
 
-            ColorBlock cb = continueSavedGameButton.colors;
-            cb.disabledColor = new Color(0.25f, 0.25f, 0.25f, 0.55f);
-            continueSavedGameButton.colors = cb;
-        }
+        continueSavedGameButton.interactable = RunProgressionData.HasSavedRun();
+        ColorBlock colors = continueSavedGameButton.colors;
+        colors.disabledColor = new Color(0.25f, 0.25f, 0.25f, 0.55f);
+        continueSavedGameButton.colors = colors;
     }
 
     void Update()
     {
-        if (gameEnded || showingInlineLevelSummary) return;
-
-        // La pausa (ESC / P) ahora la controla TimeManager con el Canvas PauseScreen
-
-        if (isPaused) return;
+        if (gameEnded || showingInlineLevelSummary || isPaused) return;
 
         if (Input.GetKeyDown(KeyCode.Q))
         {
             isWeaponOverchargeActive = !isWeaponOverchargeActive;
-            string modeName = isWeaponOverchargeActive ? "SOBRECARGA DE TORRETAS" : "ACELERACIÓN DE LOCOMOTORA";
-            Debug.Log($"[Locomotora] Modo de energía cambiado a: {modeName}");
+            string mode = isWeaponOverchargeActive
+                ? "SOBRECARGA DE TORRETAS"
+                : "ACELERACIÓN DE LOCOMOTORA";
+            Debug.Log($"[Locomotora] Modo de energía cambiado a: {mode}");
         }
 
         if (Input.GetKeyDown(KeyCode.G))
-        {
             DetachLastCargoWagon();
-        }
 
         float speedFactor = isWeaponOverchargeActive ? 1f : speedMultiplierWhenAccelerating;
         currentRouteTime += Time.deltaTime * speedFactor;
 
         if (currentRouteTime >= routeDurationSeconds)
-        {
             CompleteZoneAndOpenSummary();
-        }
     }
 
     public void TogglePause()
     {
         if (TimeManager.Instance != null)
-        {
             TimeManager.Instance.TogglePause(!isPaused);
-        }
         else
         {
             isPaused = !isPaused;
@@ -224,13 +343,17 @@ public class GameManager : MonoBehaviour
 
     public float GetTurretFireRateMultiplier()
     {
-        float baseMult = isWeaponOverchargeActive ? turretFireRateMultiplierWhenOvercharged : 1f;
-        return baseMult + globalAttackSpeedBonus;
+        float baseMultiplier = isWeaponOverchargeActive
+            ? turretFireRateMultiplierWhenOvercharged
+            : 1f;
+        return baseMultiplier + globalAttackSpeedBonus;
     }
 
     public float GetTrainScrollSpeedMultiplier()
     {
-        return isWeaponOverchargeActive ? speedMultiplierWhenOvercharged : speedMultiplierWhenAccelerating;
+        return isWeaponOverchargeActive
+            ? speedMultiplierWhenOvercharged
+            : speedMultiplierWhenAccelerating;
     }
 
     public void ApplyGlobalTrainPerk(float extraAttackSpeed, float extraAttackRange)
@@ -241,7 +364,7 @@ public class GameManager : MonoBehaviour
 
     public void RegisterWagon(WagonController wagon)
     {
-        if (!activeWagons.Contains(wagon))
+        if (wagon != null && !activeWagons.Contains(wagon))
         {
             activeWagons.Add(wagon);
             UpdatePrimaryTarget();
@@ -250,14 +373,9 @@ public class GameManager : MonoBehaviour
 
     public void OnWagonRemoved(WagonController removedWagon, bool wasLocomotive)
     {
-        if (activeWagons.Contains(removedWagon))
-        {
-            activeWagons.Remove(removedWagon);
-        }
+        activeWagons.Remove(removedWagon);
 
-        int remainingCargoWagons = CargoWagonCount;
-
-        if (wasLocomotive || activeWagons.Count == 0 || remainingCargoWagons == 0)
+        if (wasLocomotive || activeWagons.Count == 0 || CargoWagonCount == 0)
         {
             TriggerGameOver();
             return;
@@ -268,26 +386,25 @@ public class GameManager : MonoBehaviour
 
     public void DetachLastCargoWagon()
     {
-        WagonController leftmostCargoWagon = null;
+        WagonController rear = null;
         float minX = float.MaxValue;
         int cargoCount = 0;
 
-        foreach (var w in activeWagons)
+        foreach (WagonController wagon in activeWagons)
         {
-            if (w == null || w.IsLocomotive) continue;
+            if (wagon == null || wagon.IsLocomotive) continue;
+
             cargoCount++;
-            float wx = w.GetWorldBounds().min.x;
-            if (wx < minX)
+            float x = wagon.GetWorldBounds().min.x;
+            if (x < minX)
             {
-                minX = wx;
-                leftmostCargoWagon = w;
+                minX = x;
+                rear = wagon;
             }
         }
 
-        if (cargoCount > 1 && leftmostCargoWagon != null)
-        {
-            leftmostCargoWagon.DestroyOrDetachWagon();
-        }
+        if (cargoCount > 1 && rear != null)
+            rear.DetachWagon();
     }
 
     public WagonController GetClosestActiveWagon(Vector3 position)
@@ -299,56 +416,50 @@ public class GameManager : MonoBehaviour
         {
             if (wagon == null || !wagon.gameObject.activeInHierarchy) continue;
 
-            float dist = Vector3.Distance(position, wagon.GetWorldBounds().center);
-            if (dist < minDistance)
+            float distance = Vector3.Distance(position, wagon.GetWorldBounds().center);
+            if (distance < minDistance)
             {
-                minDistance = dist;
+                minDistance = distance;
                 closest = wagon;
             }
         }
+
         return closest;
     }
 
     public void UpdatePrimaryTarget()
     {
-        if (activeWagons.Count > 0 && activeWagons[activeWagons.Count - 1] != null)
-        {
-            currentTarget = activeWagons[activeWagons.Count - 1].transform;
-        }
+        WagonController rear = GetRearActiveWagon();
+        currentTarget = rear != null ? rear.transform : null;
 
         foreach (EnemyFSM enemy in FindObjectsByType<EnemyFSM>(FindObjectsSortMode.None))
-        {
             enemy.ChangeTarget();
-        }
     }
 
     public void SetTarget(Transform newTarget)
     {
         currentTarget = newTarget;
+
         foreach (EnemyFSM enemy in FindObjectsByType<EnemyFSM>(FindObjectsSortMode.None))
-        {
             enemy.ChangeTarget();
-        }
     }
 
     public void CompleteZoneAndOpenSummary()
     {
         if (gameEnded) return;
+
         gameEnded = true;
         Time.timeScale = 1f;
 
         if (Application.CanStreamedLevelBeLoaded(levelSummaryScene))
-        {
             SceneManager.LoadScene(levelSummaryScene);
-        }
         else
         {
             showingInlineLevelSummary = true;
             Time.timeScale = 0f;
+
             if (GetComponent<LevelSummaryController>() == null)
-            {
                 gameObject.AddComponent<LevelSummaryController>();
-            }
         }
     }
 
@@ -360,6 +471,7 @@ public class GameManager : MonoBehaviour
     public void TriggerGameOver()
     {
         if (gameEnded) return;
+
         gameEnded = true;
         Time.timeScale = 1f;
         RunProgressionData.ClearSavedRun();
@@ -376,6 +488,7 @@ public class GameManager : MonoBehaviour
     public void ContinueSavedGameFromMenu()
     {
         if (!RunProgressionData.HasSavedRun()) return;
+
         Time.timeScale = 1f;
         RunProgressionData.LoadFromDisk();
         SceneManager.LoadScene(gameScene);
@@ -405,31 +518,30 @@ public class GameManager : MonoBehaviour
 
     void OnGUI()
     {
-        if (SceneManager.GetActiveScene().name != startMenuScene || continueSavedGameButton != null)
+        if (SceneManager.GetActiveScene().name != startMenuScene
+            || continueSavedGameButton != null)
             return;
 
         bool hasSave = RunProgressionData.HasSavedRun();
         GUI.enabled = hasSave;
 
-        GUIStyle btnStyle = new GUIStyle(GUI.skin.button)
+        GUIStyle buttonStyle = new GUIStyle(GUI.skin.button)
         {
             fontSize = 20,
             fontStyle = FontStyle.Bold
         };
 
-        float bw = 380f;
-        float bh = 58f;
-        float bx = (Screen.width - bw) * 0.5f;
-        float by = Screen.height * 0.72f;
+        float width = 380f;
+        float height = 58f;
+        float x = (Screen.width - width) * 0.5f;
+        float y = Screen.height * 0.72f;
 
         string label = hasSave
             ? $"▶ Continuar Partida (Zona {RunProgressionData.State.currentZoneLevel})"
             : "🔒 Continuar Partida (Sin datos guardados)";
 
-        if (GUI.Button(new Rect(bx, by, bw, bh), label, btnStyle))
-        {
+        if (GUI.Button(new Rect(x, y, width, height), label, buttonStyle))
             ContinueSavedGameFromMenu();
-        }
 
         GUI.enabled = true;
     }

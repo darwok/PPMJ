@@ -384,9 +384,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8d3d797986f41845938b02a34e4d383, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TurretFlow
-  range: 18
-  fireRate: 0.08
-  damage: 3
+  turretType: 3
+  isWaterHoseKnockbackOnly: 0
+  baseWaterKnockbackForce: 1.2
+  range: 20
+  fireRate: 1
+  damage: 1
   projectileLifetime: 0.5
   bulletPrefab: {fileID: 2681354327679723590, guid: 0eccba982a858cd498895ad0e59813b7, type: 3}
   firePoint: {fileID: 1156701618764993993}

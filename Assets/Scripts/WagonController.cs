@@ -1,23 +1,35 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class WagonController : MonoBehaviour
 {
     [Header("Configuración del Vagón")]
-    [Tooltip("Marcar TRUE solo en 'Locomotive' (la punta del tren que no lleva torretas)")]
-    [SerializeField] private bool isLocomotive = false;
+    [Tooltip("Marcar TRUE en la locomotora (no lleva torretas)")]
+    [SerializeField] private bool isLocomotive;
     [SerializeField] private float maxHealth = 150f;
     [SerializeField] private float currentHealth;
 
-    [Header("Alineación Automática en Z")]
+    [Header("Posición del Vagón")]
+    [Tooltip("Si está desactivado, se conserva la altura Y del prefab")]
+    [SerializeField] private bool overrideYPosition = false;
+    [SerializeField] private float targetYPosition = 0f;
     [SerializeField] private float targetZPosition = 0f;
 
-    [Header("Ajuste de Altura de Torretas en el Inspector")]
-    [Tooltip("Modifica este valor en el Inspector (incluso en Play Mode) para subir o bajar la altura Y de las torretas sobre el techo del vagón")]
+    [Header("Altura de Torretas")]
     public float turretHeightOffset = 1.6f;
 
-    [Header("2 Nodos de Colocación de Torretas en el Techo (Izquierdo y Derecho)")]
+    [Header("Nodos de Colocación de Torretas")]
     public Transform[] turretSlots = new Transform[2];
     private Component[] installedTurrets = new Component[2];
+
+    [Header("Vagón desprendido")]
+    [Min(0.01f)]
+    [SerializeField] private float detachedSpeed = 14f;
+    [SerializeField] private float detachedDespawnX = -60f;
+
+    private bool removed;
+    private bool detached;
+    private readonly HashSet<EnemyFSM> hitEnemies = new HashSet<EnemyFSM>();
 
     public bool IsLocomotive => isLocomotive;
     public float CurrentHealth => currentHealth;
@@ -25,36 +37,60 @@ public class WagonController : MonoBehaviour
 
     void Awake()
     {
-        // Aplicar el Perk de +Vida Máxima únicamente a los vagones nuevos que se instancien
-        float bonusHp = RunProgressionData.GetExtraMaxHealthForNewWagon();
-        maxHealth += bonusHp;
+        maxHealth += RunProgressionData.GetExtraMaxHealthForNewWagon();
         currentHealth = maxHealth;
-
         installedTurrets = new Component[2];
 
-        if (name.ToLower().Contains("locomot") || name.ToLower().Contains("ejemplo"))
-        {
+        if (!overrideYPosition)
+            targetYPosition = transform.position.y;
+
+        string lowerName = name.ToLower();
+        if (lowerName.Contains("locomot") || lowerName.Contains("ejemplo"))
             isLocomotive = true;
-        }
-        else
-        {
-            isLocomotive = false;
-        }
 
         AlignChildMeshToZ(targetZPosition);
 
-        if (!isLocomotive)
-        {
+        if (isLocomotive)
+            RemoveRoofSlots();
+        else
             CreateOrRefreshRoofSlots();
-        }
     }
 
     void Start()
     {
         if (GameManager.Instance != null)
-        {
             GameManager.Instance.RegisterWagon(this);
-        }
+    }
+
+    void FixedUpdate()
+    {
+        if (!detached || (GameManager.Instance != null && GameManager.Instance.isPaused))
+            return;
+
+        Bounds bounds = GetWorldBounds();
+        float distance = detachedSpeed * Time.fixedDeltaTime;
+
+        foreach (Collider col in Physics.OverlapBox(
+            bounds.center, bounds.extents, Quaternion.identity, ~0,
+            QueryTriggerInteraction.Collide))
+            HitEnemy(col);
+
+        foreach (RaycastHit hit in Physics.BoxCastAll(
+            bounds.center, bounds.extents, Vector3.left, Quaternion.identity,
+            distance, ~0, QueryTriggerInteraction.Collide))
+            HitEnemy(hit.collider);
+
+        transform.position += Vector3.left * distance;
+
+        if (transform.position.x <= detachedDespawnX)
+            Destroy(gameObject);
+    }
+
+    private void HitEnemy(Collider col)
+    {
+        EnemyFSM enemy = col.GetComponentInParent<EnemyFSM>();
+        if (enemy != null && hitEnemies.Add(enemy))
+            enemy.KillByDetachedWagon();
     }
 
     public void SetAsCargoWagon()
@@ -64,39 +100,44 @@ public class WagonController : MonoBehaviour
 
     public void AlignChildMeshToZ(float targetZ)
     {
-        Vector3 p = transform.position;
-        p.z = targetZ;
-        transform.position = p;
+        Vector3 position = transform.position;
+        position.y = targetYPosition;
+        position.z = targetZ;
+        transform.position = position;
 
         foreach (Transform child in transform)
         {
-            if (child.GetComponent<TurretSlotMarker>() != null ||
-                child.GetComponent<Turret>() != null ||
-                child.GetComponent<TurretFlow>() != null)
-            {
+            if (child.GetComponent<TurretSlotMarker>() != null
+                || child.GetComponent<Turret>() != null
+                || child.GetComponent<TurretFlow>() != null)
                 continue;
-            }
 
-            // Solo recentrar en Z el objeto raíz del modelo si tenía el desfase antiguo (-3.42), sin mover los 4 pilares de las esquinas
             if (Mathf.Abs(child.localPosition.z) > 2.8f)
             {
-                Vector3 lp = child.localPosition;
-                lp.z = 0f;
-                child.localPosition = lp;
+                Vector3 localPosition = child.localPosition;
+                localPosition.z = 0f;
+                child.localPosition = localPosition;
             }
         }
     }
 
     void Update()
     {
-        if (installedTurrets != null && turretSlots != null)
+        if (!detached && !Mathf.Approximately(transform.position.y, targetYPosition))
         {
-            for (int i = 0; i < installedTurrets.Length; i++)
+            Vector3 position = transform.position;
+            position.y = targetYPosition;
+            transform.position = position;
+        }
+
+        if (installedTurrets == null || turretSlots == null) return;
+
+        for (int i = 0; i < installedTurrets.Length && i < turretSlots.Length; i++)
+        {
+            if (installedTurrets[i] != null && turretSlots[i] != null)
             {
-                if (installedTurrets[i] != null && turretSlots[i] != null)
-                {
-                    installedTurrets[i].transform.position = turretSlots[i].position + Vector3.up * turretHeightOffset;
-                }
+                installedTurrets[i].transform.position =
+                    turretSlots[i].position + Vector3.up * turretHeightOffset;
             }
         }
     }
@@ -107,91 +148,97 @@ public class WagonController : MonoBehaviour
         bool hasBounds = false;
         Bounds combined = new Bounds(transform.position, new Vector3(10f, 5f, 5f));
 
-        foreach (MeshFilter mf in meshFilters)
+        foreach (MeshFilter meshFilter in meshFilters)
         {
-            if (mf == null || mf.sharedMesh == null) continue;
-            if (mf.GetComponent<TurretSlotMarker>() != null ||
-                mf.GetComponentInParent<Turret>() != null ||
-                mf.GetComponentInParent<TurretFlow>() != null)
-            {
+            if (meshFilter == null || meshFilter.sharedMesh == null) continue;
+            if (meshFilter.GetComponent<TurretSlotMarker>() != null
+                || meshFilter.GetComponentInParent<Turret>() != null
+                || meshFilter.GetComponentInParent<TurretFlow>() != null)
                 continue;
-            }
 
-            Transform t = mf.transform;
-            Bounds localB = mf.sharedMesh.bounds;
-            Vector3 worldCenter = t.TransformPoint(localB.center);
-            Vector3 worldSize = Vector3.Scale(localB.size, t.lossyScale);
-            worldSize = new Vector3(Mathf.Abs(worldSize.x), Mathf.Abs(worldSize.y), Mathf.Abs(worldSize.z));
+            Transform itemTransform = meshFilter.transform;
+            Bounds localBounds = meshFilter.sharedMesh.bounds;
+            Vector3 center = itemTransform.TransformPoint(localBounds.center);
+            Vector3 size = Vector3.Scale(localBounds.size, itemTransform.lossyScale);
+            size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
 
-            Bounds worldB = new Bounds(worldCenter, worldSize);
+            Bounds worldBounds = new Bounds(center, size);
             if (!hasBounds)
             {
-                combined = worldB;
+                combined = worldBounds;
                 hasBounds = true;
             }
             else
             {
-                combined.Encapsulate(worldB);
+                combined.Encapsulate(worldBounds);
             }
         }
 
         return combined;
     }
 
-    public void CreateOrRefreshRoofSlots()
+    private void RemoveRoofSlots()
     {
-        TurretSlotMarker[] existingMarkers = GetComponentsInChildren<TurretSlotMarker>();
-        for (int i = 0; i < existingMarkers.Length; i++)
+        foreach (TurretSlotMarker marker in GetComponentsInChildren<TurretSlotMarker>())
         {
-            if (Application.isPlaying) Destroy(existingMarkers[i].gameObject);
-            else DestroyImmediate(existingMarkers[i].gameObject);
+            if (Application.isPlaying)
+                Destroy(marker.gameObject);
+            else
+                DestroyImmediate(marker.gameObject);
         }
 
         turretSlots = new Transform[2];
         installedTurrets = new Component[2];
+    }
 
-        Bounds b = GetWorldBounds();
-        float quarterLengthX = b.extents.x * 0.5f;
-        float[] xPositions = new float[] { b.center.x - quarterLengthX, b.center.x + quarterLengthX };
-        float roofTopY = b.max.y + 0.08f;
+    public void CreateOrRefreshRoofSlots()
+    {
+        RemoveRoofSlots();
+
+        if (isLocomotive) return;
+
+        Bounds bounds = GetWorldBounds();
+        float quarterLength = bounds.extents.x * 0.5f;
+        float[] xPositions =
+        {
+            bounds.center.x - quarterLength,
+            bounds.center.x + quarterLength
+        };
+        float roofTopY = bounds.max.y + 0.08f;
 
         for (int i = 0; i < 2; i++)
         {
-            GameObject padObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            padObj.name = $"TurretSlot_{i + 1}";
-            padObj.transform.position = new Vector3(xPositions[i], roofTopY, b.center.z);
-            padObj.transform.rotation = Quaternion.identity;
-            padObj.transform.localScale = new Vector3(b.size.x * 0.36f, 0.12f, b.size.z * 0.65f);
-            padObj.transform.SetParent(transform, true);
+            GameObject pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pad.name = $"TurretSlot_{i + 1}";
+            pad.transform.position = new Vector3(xPositions[i], roofTopY, bounds.center.z);
+            pad.transform.rotation = Quaternion.identity;
+            pad.transform.localScale =
+                new Vector3(bounds.size.x * 0.36f, 0.12f, bounds.size.z * 0.65f);
+            pad.transform.SetParent(transform, true);
 
-            Renderer padRenderer = padObj.GetComponent<Renderer>();
+            Renderer padRenderer = pad.GetComponent<Renderer>();
             if (padRenderer != null)
-            {
                 padRenderer.material.color = new Color(0.22f, 0.28f, 0.34f, 0.6f);
-            }
 
-            BoxCollider col = padObj.GetComponent<BoxCollider>();
-            if (col != null)
-            {
-                col.isTrigger = false;
-            }
+            BoxCollider boxCollider = pad.GetComponent<BoxCollider>();
+            if (boxCollider != null)
+                boxCollider.isTrigger = false;
 
-            TurretSlotMarker marker = padObj.AddComponent<TurretSlotMarker>();
-            marker.Setup(this, i);
-
-            turretSlots[i] = padObj.transform;
+            pad.AddComponent<TurretSlotMarker>().Setup(this, i);
+            turretSlots[i] = pad.transform;
         }
     }
 
     public int GetClosestSlotIndex(Vector3 worldPoint)
     {
-        Bounds b = GetWorldBounds();
-        return (worldPoint.x < b.center.x) ? 0 : 1;
+        return worldPoint.x < GetWorldBounds().center.x ? 0 : 1;
     }
 
     public bool PlaceTurret(int slotIndex, GameObject turretPrefab, bool replaceExisting = true)
     {
-        if (isLocomotive || slotIndex < 0 || slotIndex >= turretSlots.Length || turretPrefab == null)
+        if (isLocomotive || turretSlots == null || slotIndex < 0
+            || slotIndex >= turretSlots.Length || turretSlots[slotIndex] == null
+            || turretPrefab == null)
             return false;
 
         if (installedTurrets[slotIndex] != null)
@@ -200,23 +247,17 @@ public class WagonController : MonoBehaviour
             Destroy(installedTurrets[slotIndex].gameObject);
         }
 
-        Transform slotTransform = turretSlots[slotIndex];
-        Vector3 spawnPos = slotTransform.position + Vector3.up * turretHeightOffset;
-        GameObject newTurretObj = Instantiate(turretPrefab, spawnPos, Quaternion.identity, transform);
+        Vector3 spawnPosition =
+            turretSlots[slotIndex].position + Vector3.up * turretHeightOffset;
+        GameObject turretObject =
+            Instantiate(turretPrefab, spawnPosition, Quaternion.identity, transform);
 
-        // Soportar tanto Turret.cs como TurretFlow.cs (lanzallamas y manguera de agua de Iñaki)
-        Component turretComp = newTurretObj.GetComponent<Turret>();
-        if (turretComp == null)
-        {
-            turretComp = newTurretObj.GetComponent<TurretFlow>();
-        }
-        if (turretComp == null)
-        {
-            turretComp = newTurretObj.AddComponent<Turret>();
-        }
+        Component turret = turretObject.GetComponent<Turret>();
+        if (turret == null) turret = turretObject.GetComponent<TurretFlow>();
+        if (turret == null) turret = turretObject.AddComponent<Turret>();
 
-        installedTurrets[slotIndex] = turretComp;
-        Debug.Log($"[Vagón {name}] Torreta {turretPrefab.name} colocada en el techo (Espacio {slotIndex + 1}/2).");
+        installedTurrets[slotIndex] = turret;
+        Debug.Log($"[Vagón {name}] Torreta {turretPrefab.name} colocada en espacio {slotIndex + 1}/2.");
         return true;
     }
 
@@ -224,9 +265,7 @@ public class WagonController : MonoBehaviour
     {
         currentHealth -= amount;
         if (currentHealth <= 0f)
-        {
             DestroyOrDetachWagon();
-        }
     }
 
     public void HealWagon(float amount)
@@ -236,41 +275,63 @@ public class WagonController : MonoBehaviour
 
     public void DestroyOrDetachWagon()
     {
+        RemoveWagon(false);
+    }
+
+    public void DetachWagon()
+    {
+        RemoveWagon(true);
+    }
+
+    private void RemoveWagon(bool detach)
+    {
+        if (removed) return;
+        removed = true;
+
         if (installedTurrets != null)
         {
-            for (int i = 0; i < installedTurrets.Length; i++)
+            foreach (Component turret in installedTurrets)
             {
-                if (installedTurrets[i] != null)
-                {
-                    Destroy(installedTurrets[i].gameObject);
-                }
+                if (turret == null) continue;
+                turret.gameObject.SetActive(false);
+                Destroy(turret.gameObject);
             }
         }
 
         PlayerMove player = FindFirstObjectByType<PlayerMove>();
-        if (player != null && GameManager.Instance != null)
+        GameManager manager = GameManager.Instance;
+
+        if (player != null && manager != null)
         {
-            Bounds myBounds = GetWorldBounds();
-            if (Vector3.Distance(player.transform.position, myBounds.center) < myBounds.extents.x + 3f)
+            Bounds bounds = GetWorldBounds();
+            if (Vector3.Distance(player.transform.position, bounds.center) < bounds.extents.x + 3f)
             {
-                foreach (var w in GameManager.Instance.activeWagons)
+                foreach (WagonController wagon in manager.activeWagons)
                 {
-                    if (w != null && w != this)
-                    {
-                        Bounds targetBounds = w.GetWorldBounds();
-                        player.transform.position = new Vector3(targetBounds.center.x, targetBounds.min.y + 1.15f, targetBounds.center.z);
-                        break;
-                    }
+                    if (wagon == null || wagon == this) continue;
+
+                    player.PlaceOnWagon(wagon);
+                    break;
                 }
             }
         }
 
-        if (GameManager.Instance != null)
+        if (manager != null)
+            manager.OnWagonRemoved(this, isLocomotive);
+
+        if (!detach)
         {
-            GameManager.Instance.OnWagonRemoved(this, isLocomotive);
+            Destroy(gameObject);
+            return;
         }
 
-        Destroy(gameObject);
+        detached = true;
+        foreach (Collider col in GetComponentsInChildren<Collider>())
+        {
+            if (col.GetComponentInParent<TurretSlotMarker>() != null) continue;
+            col.enabled = true;
+            col.isTrigger = false;
+        }
     }
 }
 
