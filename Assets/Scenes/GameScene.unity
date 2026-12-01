@@ -8226,9 +8226,9 @@ MonoBehaviour:
     damageMultiplier: 0.5
     rangeMultiplier: 1
     cardWeight: 0.8
-  routeDurationSeconds: 180
-  speedMultiplierWhenAccelerating: 1.35
-  speedMultiplierWhenOvercharged: 0.85
+  routeDurationSeconds: 600
+  speedMultiplierWhenAccelerating: 2
+  speedMultiplierWhenOvercharged: 1.4
   isPaused: 0
   isWeaponOverchargeActive: 0
   globalAttackSpeedBonus: 0
