@@ -1,4 +1,3 @@
-using NUnit.Framework;
 using System;
 using UnityEngine;
 
@@ -151,12 +150,10 @@ public static class RunProgressionData
         }
     }
 
-    // Genera el Perk aleatorio desde el momento en que aparece el Tren Enemigo para mostrarlo en el Popup del Drop
     public static RolledPerkInfo GenerateRandomPerk()
     {
         RolledPerkInfo info = new RolledPerkInfo();
 
-        // 60% probabilidad de Perk para una Torreta específica, 40% Perk de Vagón
         if (UnityEngine.Random.value < 0.60f)
         {
             info.category = PerkCategory.TurretSpecific;
@@ -173,24 +170,23 @@ public static class RunProgressionData
 
             if (info.targetTurret == EnumCardType.Turret5_WaterHose)
             {
-                // La torreta de agua no hace daño sino que empuja enemigos: puede tocarle +Empuje, +Vel. Ataque o +Rango
                 int roll = UnityEngine.Random.Range(0, 3);
                 if (roll == 0)
                 {
                     info.turretStat = TurretPerkStat.WaterKnockback_Plus;
-                    info.displayPopupShort = $"{tName} + 40 % Fuerza de Empuje(+2m)";
+                    info.displayPopupShort = $"{tName}\n+40% Fuerza de Empuje (+2m)";
                     info.displayTitle = $"Perk de {tName}: +40% Fuerza de Empuje (+2.0m)";
                 }
                 else if (roll == 1)
                 {
                     info.turretStat = TurretPerkStat.AttackSpeed_Plus15Pct;
-                    info.displayPopupShort = $"{tName} + 15 % Velocidad de Ataque";
+                    info.displayPopupShort = $"{tName}\n+15% Velocidad de Ataque";
                     info.displayTitle = $"Perk de {tName}: +15% Velocidad de Ataque";
                 }
                 else
                 {
                     info.turretStat = TurretPerkStat.AttackRange_Plus3m;
-                    info.displayPopupShort = $"{tName} + 3m Rango de Alcance";
+                    info.displayPopupShort = $"{tName}\n+3m Rango de Alcance";
                     info.displayTitle = $"Perk de {tName}: +3m Rango de Alcance";
                 }
             }
@@ -200,19 +196,19 @@ public static class RunProgressionData
                 if (roll == 0)
                 {
                     info.turretStat = TurretPerkStat.AttackSpeed_Plus15Pct;
-                    info.displayPopupShort = $"{tName} + 15 % Velocidad de Ataque";
+                    info.displayPopupShort = $"{tName}\n+15% Velocidad de Ataque";
                     info.displayTitle = $"Perk de {tName}: +15% Velocidad de Ataque";
                 }
                 else if (roll == 1)
                 {
                     info.turretStat = TurretPerkStat.AttackRange_Plus3m;
-                    info.displayPopupShort = $"{tName} + 3m Rango de Alcance";
+                    info.displayPopupShort = $"{tName}\n+3m Rango de Alcance";
                     info.displayTitle = $"Perk de {tName}: +3m Rango de Alcance";
                 }
                 else
                 {
                     info.turretStat = TurretPerkStat.BulletDamage_Plus15;
-                    info.displayPopupShort = $"{tName} + 15 Daño de Proyectil";
+                    info.displayPopupShort = $"{tName}\n+15 Daño de Proyectil";
                     info.displayTitle = $"Perk de {tName}: +15 Daño de Proyectiles";
                 }
             }
@@ -224,25 +220,25 @@ public static class RunProgressionData
             if (roll == 0)
             {
                 info.wagonStat = WagonPerkStat.MaxHealthAndHeal;
-                info.displayPopupShort = "PERK DE VAGÓN + 50 Vida Máx y Curación";
+                info.displayPopupShort = "PERK DE VAGÓN\n+50 Vida Máx y Curación";
                 info.displayTitle = "Perk de Vagón: +50 Vida Máxima y Curación Inmediata";
             }
             else if (roll == 1)
             {
                 info.wagonStat = WagonPerkStat.AllTurretsAttackSpeed_10;
-                info.displayPopupShort = "PERK DE VAGÓN + 10 % Vel.Ataque(Todas las Torretas)";
+                info.displayPopupShort = "PERK DE VAGÓN\n+10% Vel. Ataque (Todas las Torretas)";
                 info.displayTitle = "Perk de Vagón: +10% Velocidad de Ataque Global";
             }
             else if (roll == 2)
             {
                 info.wagonStat = WagonPerkStat.AllTurretsRange_2m;
-                info.displayPopupShort = "PERK DE VAGÓN + 2m Rango(Todas las Torretas)";
+                info.displayPopupShort = "PERK DE VAGÓN\n+2m Rango (Todas las Torretas)";
                 info.displayTitle = "Perk de Vagón: +2m Rango de Alcance Global";
             }
             else
             {
                 info.wagonStat = WagonPerkStat.AllTurretsDamage_10Pct;
-                info.displayPopupShort = "PERK DE VAGÓN + 10 % Daño(Todas las Torretas)";
+                info.displayPopupShort = "PERK DE VAGÓN\n+10% Daño (Todas las Torretas)";
                 info.displayTitle = "Perk de Vagón: +10% Daño de Proyectiles Global";
             }
         }
@@ -280,7 +276,6 @@ public static class RunProgressionData
             {
                 case WagonPerkStat.MaxHealthAndHeal:
                     s.wagonExtraMaxHealth += 50f;
-                    // Curar vagones actuales si es curación inmediata
                     if (GameManager.Instance != null)
                     {
                         foreach (var w in GameManager.Instance.activeWagons)
@@ -306,7 +301,6 @@ public static class RunProgressionData
         Debug.Log($"[Perk Aplicado y Guardado] {perk.displayTitle}");
     }
 
-    // Consultas de bonos para aplicar ÚNICAMENTE a las nuevas torretas y nuevos vagones que se instancien
     public static float GetTotalAttackSpeedMultiplierForNewTurret(EnumCardType type)
     {
         int idx = GetTurretIndex(type);

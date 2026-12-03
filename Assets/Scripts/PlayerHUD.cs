@@ -6,7 +6,11 @@ public class PlayerHUD : MonoBehaviour
     [Header("UI")]
     [SerializeField] private Slider distanceSlider;
 
-    [Header("Journey")]
+    [Header("Sincronización con GameManager")]
+    [Tooltip("True = sincroniza el slider con el progreso real de GameManager (incluyendo aceleración con Q)")]
+    [SerializeField] private bool syncWithGameManager = true;
+
+    [Header("Journey (Respaldo si no hay GameManager)")]
     [Tooltip("Total time in seconds the full journey takes.")]
     [SerializeField] private float totalTime = 60f;
     [Tooltip("Total distance represented by a full slider.")]
@@ -29,11 +33,18 @@ public class PlayerHUD : MonoBehaviour
 
     private void Update()
     {
-        elapsed = useGlobalTime ? Time.timeSinceLevelLoad : elapsed + Time.deltaTime;
-
-        // Constant speed = totalDistance / totalTime
-        float speed = totalDistance / Mathf.Max(totalTime, 0.0001f);
-        DistanceTraveled = Mathf.Clamp(elapsed * speed, 0f, totalDistance);
+        if (syncWithGameManager && GameManager.Instance != null)
+        {
+            float normalized = GameManager.Instance.GetRouteProgressNormalized();
+            DistanceTraveled = normalized * totalDistance;
+        }
+        else
+        {
+            if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
+            elapsed = useGlobalTime ? Time.timeSinceLevelLoad : elapsed + Time.deltaTime;
+            float speed = totalDistance / Mathf.Max(totalTime, 0.0001f);
+            DistanceTraveled = Mathf.Clamp(elapsed * speed, 0f, totalDistance);
+        }
 
         if (distanceSlider != null)
             distanceSlider.value = DistanceTraveled;

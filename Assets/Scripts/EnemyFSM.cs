@@ -9,16 +9,30 @@ public enum EnemyStates
 
 public class EnemyFSM : MonoBehaviour
 {
-    [Header("Combate y movimiento")]
+    [Header("Combate y movimiento (Sliders de Balance)")]
+    [Range(0.8f, 6f)]
     [SerializeField] private float attackRange = 2.4f;
+    [Range(2f, 50f)]
     [SerializeField] private float attackDamagePerSecond = 12f;
     [SerializeField] private float fleeDistance = 8f;
+    [Range(1f, 12f)]
     [SerializeField] private float moveSpeed = 3.5f;
     [SerializeField] private float turnSpeed = 360f;
 
     [Header("Vida del Enemigo")]
+    [Range(10f, 400f)]
     [SerializeField] private float maxHealth = 50f;
     [SerializeField] private float currentHealth;
+
+    [Header("Audio de Zombies (Nombres exactos en SoundList)")]
+    [SerializeField] private string deathSound = "ZombieDeath";
+    [SerializeField]
+    private string[] ambientVoiceSounds = new string[]
+    {
+        "ZombieGroan",
+        "ZombieScream",
+        "ZombieTalk"
+    };
 
     public EnemyStates currentState = EnemyStates.Chase;
     public Transform target;
@@ -27,6 +41,10 @@ public class EnemyFSM : MonoBehaviour
     private EnemyTrainController enemyTrainBoss;
     private WagonController targetWagon;
     private Collider myCollider;
+    private bool isDead;
+
+    // Cooldown global compartido para que no suenen 15 zombies gritando en el mismo segundo
+    private static float nextGlobalZombieVoiceTime;
 
     void Awake()
     {
@@ -37,7 +55,10 @@ public class EnemyFSM : MonoBehaviour
     void Start()
     {
         if (!isEnemyTrainBossProxy)
+        {
             ChangeTarget();
+            TryPlayZombieVoice(0.35f);
+        }
     }
 
     public void ConfigureAsEnemyTrainTarget(EnemyTrainController bossController)
@@ -56,7 +77,8 @@ public class EnemyFSM : MonoBehaviour
 
     void Update()
     {
-        if (isEnemyTrainBossProxy) return;
+        if (isEnemyTrainBossProxy || isDead) return;
+        if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
 
         if (target == null || !target.gameObject.activeInHierarchy || targetWagon == null)
             ChangeTarget();
@@ -77,6 +99,7 @@ public class EnemyFSM : MonoBehaviour
                 if (distance <= attackRange)
                 {
                     currentState = EnemyStates.Attack;
+                    TryPlayZombieVoice(0.55f);
                     break;
                 }
 
@@ -101,6 +124,21 @@ public class EnemyFSM : MonoBehaviour
 
                 MoveHorizontal(away.normalized, fleeDistance);
                 break;
+        }
+    }
+
+    private void TryPlayZombieVoice(float chance)
+    {
+        if (SoundList.Instance == null || ambientVoiceSounds == null || ambientVoiceSounds.Length == 0)
+            return;
+
+        if (Time.time < nextGlobalZombieVoiceTime)
+            return;
+
+        if (Random.value <= chance)
+        {
+            nextGlobalZombieVoiceTime = Time.time + Random.Range(2.8f, 5.5f);
+            SoundList.Instance.PlayRandomSound(ambientVoiceSounds, 0.88f, 1.12f);
         }
     }
 
@@ -148,17 +186,26 @@ public class EnemyFSM : MonoBehaviour
             return;
         }
 
-        if (amount <= 0f) return;
+        if (isDead || amount <= 0f) return;
 
         currentHealth -= amount;
         if (currentHealth <= 0f)
-            Destroy(gameObject);
+            Die();
     }
 
     public void KillByDetachedWagon()
     {
-        if (!isEnemyTrainBossProxy)
-            Destroy(gameObject);
+        if (!isEnemyTrainBossProxy && !isDead)
+            Die();
+    }
+
+    private void Die()
+    {
+        isDead = true;
+        if (SoundList.Instance != null)
+            SoundList.Instance.PlaySoundAtPosition(deathSound, transform.position, 0.45f, 0.9f, 1.12f);
+
+        Destroy(gameObject);
     }
 
     public void ApplyKnockback(Vector3 pushDirection, float pushForce)

@@ -5,17 +5,14 @@ public class TrainCameraController : MonoBehaviour
     public static TrainCameraController Instance { get; private set; }
 
     [Header("Objetivo a Seguir (Modo Cercano)")]
-    [Tooltip("Arrastra aquí al objeto Player (si lo dejas vacío, lo busca automáticamente)")]
     [SerializeField] private Transform playerTarget;
     [SerializeField] private Vector3 followOffset = new Vector3(0f, 14f, -13f);
     [SerializeField] private Vector3 followRotationEuler = new Vector3(48f, 0f, 0f);
     [SerializeField] private float followFOV = 52f;
 
     [Header("Vista General / Overview (Ver todos los vagones)")]
-    [Tooltip("Posición base en Y y Z para la vista general cuando hay pocos vagones")]
     [SerializeField] private float overviewBaseHeightY = 24f;
     [SerializeField] private float overviewBaseDistanceZ = -22f;
-    [Tooltip("Cuánto se aleja extra la cámara por cada vagón nuevo que acoples al tren")]
     [SerializeField] private float extraHeightPerWagon = 3.2f;
     [SerializeField] private float extraDistanceZPerWagon = 2.8f;
     [SerializeField] private Vector3 overviewRotationEuler = new Vector3(52f, 0f, 0f);
@@ -25,7 +22,8 @@ public class TrainCameraController : MonoBehaviour
     [SerializeField] private float positionSmoothTime = 0.18f;
     [SerializeField] private float rotationLerpSpeed = 8f;
     [SerializeField] private KeyCode toggleViewKey = KeyCode.V;
-    [SerializeField] private bool showOnScreenToggleButton = true;
+    [Tooltip("Desactivado por defecto para no dibujar botones por código; usa la tecla V o conéctalo a un botón de Canvas")]
+    [SerializeField] private bool showOnScreenToggleButton = false;
 
     private bool isOverviewMode = false;
     private Vector3 currentVelocity;
@@ -56,7 +54,8 @@ public class TrainCameraController : MonoBehaviour
 
     void Update()
     {
-        // Permitir cambiar entre vista Player y vista Overview también con la tecla V (o Tab)
+        if (GameManager.Instance != null && GameManager.Instance.isPaused) return;
+
         if (Input.GetKeyDown(toggleViewKey) || Input.GetKeyDown(KeyCode.Tab))
         {
             ToggleCameraMode();
@@ -71,14 +70,12 @@ public class TrainCameraController : MonoBehaviour
 
         if (!isOverviewMode && playerTarget != null)
         {
-            // MODO 1: Seguir de cerca al Player
             targetPos = playerTarget.position + followOffset;
             targetRot = Quaternion.Euler(followRotationEuler);
             targetFov = followFOV;
         }
         else
         {
-            // MODO 2: Vista Overview que encuadra todos los vagones activos automáticamente
             GetTrainOverviewTarget(out targetPos, out targetRot, out targetFov);
         }
 
@@ -128,7 +125,6 @@ public class TrainCameraController : MonoBehaviour
         targetFov = overviewFOV;
     }
 
-    // Método público que puedes conectar a un botón UI de Unity (On Click) o usar con el botón en pantalla
     public void ToggleCameraMode()
     {
         isOverviewMode = !isOverviewMode;
@@ -158,10 +154,9 @@ public class TrainCameraController : MonoBehaviour
         }
 
         string btnLabel = isOverviewMode
-            ? "?? Vista Actual: OVERVIEW (Clic o [V] para Zoom al Player)"
-            : "?? Vista Actual: PLAYER (Clic o [V] para ver Todos los Vagones)";
+            ? "Vista Actual: OVERVIEW (Clic o [V] para Zoom al Player)"
+            : "Vista Actual: PLAYER (Clic o [V] para ver Todos los Vagones)";
 
-        // Botón grande en la esquina superior derecha para no estorbar al HUD de cartas
         float btnWidth = 540f;
         float btnHeight = 52f;
         Rect btnRect = new Rect(Screen.width - btnWidth - 20f, 20f, btnWidth, btnHeight);

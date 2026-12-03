@@ -9,6 +9,7 @@ public enum TrainDeckZone
 public class PlayerMove : MonoBehaviour
 {
     [Header("Movimiento Dentro de los Vagones (WASD)")]
+    [Range(2f, 16f)]
     [SerializeField] private float speed = 7.5f;
     [SerializeField] private float interiorWallPadding = 0.55f;
     [SerializeField] private bool walkInsideWagonFloor = true;
@@ -48,7 +49,6 @@ public class PlayerMove : MonoBehaviour
         CacheRootToBottom();
     }
 
-    // Se mide una sola vez: collider.bounds queda desfasado tras mover el transform
     private void CacheRootToBottom()
     {
         Physics.SyncTransforms();
@@ -107,7 +107,6 @@ public class PlayerMove : MonoBehaviour
     {
         if (wagon == null) return false;
 
-        // El jugador solo puede estar sobre vagones de carga
         if (wagon.IsLocomotive)
         {
             wagon = FindWalkableWagonAtPosition(wagon.GetWorldBounds().center);
@@ -174,7 +173,7 @@ public class PlayerMove : MonoBehaviour
 
                 if (distance <= 1.6f)
                 {
-                    actionLabel = "🚀 SALTAR AL TREN ENEMIGO";
+                    actionLabel = "SALTAR AL TREN ENEMIGO";
                     return true;
                 }
             }
@@ -186,7 +185,7 @@ public class PlayerMove : MonoBehaviour
 
             if (distance <= 1.6f)
             {
-                actionLabel = "🔙 SALTAR DE REGRESO A TU TREN";
+                actionLabel = "SALTAR DE REGRESO A TU TREN";
                 return true;
             }
         }
@@ -304,7 +303,6 @@ public class PlayerMove : MonoBehaviour
             pos.z, bounds.min.z + interiorWallPadding, bounds.max.z - interiorWallPadding);
     }
 
-    // Bounds combinados de los vagones de carga únicamente (sin locomotora)
     private bool TryGetWalkableBounds(out Bounds combinedBounds)
     {
         combinedBounds = new Bounds();

@@ -119,6 +119,205 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &405691607
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 405691609}
+  - component: {fileID: 405691608}
+  m_Layer: 0
+  m_Name: _AudioManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &405691608
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 405691607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2b240c9d1ed3bb478eb5bb043a4bff3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundList
+  soundList:
+  - audioName: FastTrain
+    clip: {fileID: 8300000, guid: 3aa0f43e476cad4459e0ba34e48d7ad8, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Train
+    clip: {fileID: 8300000, guid: 9f7c075006e53584387d789b93123b98, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: ZombieDeath
+    clip: {fileID: 8300000, guid: 3eb83911491a4b64695a9b7c7c5488ba, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: ZombieGroan
+    clip: {fileID: 8300000, guid: 77072259f74e2c44797b7b757512523a, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: ZombieScream
+    clip: {fileID: 8300000, guid: d88577c59f8b6494680ec608c032e9c7, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: ZombieTalk
+    clip: {fileID: 8300000, guid: 124f4a8416bd8694c9af3230d9517b8c, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: AreaBoom
+    clip: {fileID: 8300000, guid: 6a7b2296fd6b61f4a875baa22bdf8647, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: LavaLoop
+    clip: {fileID: 8300000, guid: fa8d6737541f2ae4486fe4b75b9a4993, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: LavaStart
+    clip: {fileID: 8300000, guid: 163badd6ccaa99b4cb161aec082e65b5, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Sniper
+    clip: {fileID: 8300000, guid: dc1174aac7b2b6941a7e387f18c12e8e, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: WaterLoop
+    clip: {fileID: 8300000, guid: 80cc4ed911551d94dae56bf2205b99e2, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shot1T
+    clip: {fileID: 8300000, guid: 30d8fb15301f47b40aa659e48c738a98, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shot2T
+    clip: {fileID: 8300000, guid: 2bbe2ac55fbeb8c429d41a798f19044a, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shot3T
+    clip: {fileID: 8300000, guid: 38e5354062aa52a42b3aafc540bb5951, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel1
+    clip: {fileID: 8300000, guid: a844135169f0b0b4f874ad92a83d1187, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel2
+    clip: {fileID: 8300000, guid: 526b63a55d85f864f9f669e20bc7ada1, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel3
+    clip: {fileID: 8300000, guid: 30fa30db9898d4448af2306ced0292c5, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel4
+    clip: {fileID: 8300000, guid: abe6a44f8c94a6246bf969c9cfdb1e0a, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel5
+    clip: {fileID: 8300000, guid: 50050341883e47c40bba6a58d70dad05, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: Shrapnel6
+    clip: {fileID: 8300000, guid: ca6216aeda176a04cad2b87f0358f6f7, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 0
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: GameMusic
+    clip: {fileID: 8300000, guid: b62c234d2737c8f439b19038d0c558a3, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 6909518902543485656, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+  - audioName: MenuMusic
+    clip: {fileID: 8300000, guid: d1b9de34ca7c537449d20e7bf008d7e0, type: 3}
+    volume: 0.5
+    pitch: 1
+    loop: 1
+    mixer: {fileID: 3085169347838736724, guid: 48d1dc780b7d21f47810f2637d930a8c, type: 2}
+    source: {fileID: 0}
+--- !u!4 &405691609
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 405691607}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 998.0193, y: 547.6064, z: 0.91711}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &525937042
 GameObject:
   m_ObjectHideFlags: 0
@@ -150,13 +349,60 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   cardDeckManager: {fileID: 0}
   continueSavedGameButton: {fileID: 1070711416}
+  locomotivePrefab: {fileID: 0}
+  startingCargoWagonPrefab: {fileID: 0}
+  overrideLocomotivePosition: 0
+  locomotiveStartPosition: {x: 0, y: 0, z: 0}
+  startingCouplingGapX: 0.25
+  locomotiveFloorName: Floor
+  cargoFloorName: Floor
   activeWagons: []
   currentTarget: {fileID: 0}
+  maxCargoWagons: 10
+  wagonMaxHealth: 150
+  locomotiveMaxHealth: 150
+  turretCardInterval: 6
+  wagonCardInterval: 15
+  maxCardsInHand: 4
+  startingCards: 2
+  startingHandOnlyTurrets: 0
+  globalFireRateMultiplier: 1
+  globalDamageMultiplier: 1
+  globalRangeMultiplier: 1
+  turretFireRateMultiplierWhenOvercharged: 1.5
+  turret1Area:
+    fireRateMultiplier: 1
+    damageMultiplier: 1
+    rangeMultiplier: 1
+    cardWeight: 1
+  turret2Rapid:
+    fireRateMultiplier: 1
+    damageMultiplier: 1
+    rangeMultiplier: 1
+    cardWeight: 1
+  turret3Heavy:
+    fireRateMultiplier: 1
+    damageMultiplier: 1
+    rangeMultiplier: 1
+    cardWeight: 1
+  turret4Flamethrower:
+    fireRateMultiplier: 1
+    damageMultiplier: 1
+    rangeMultiplier: 1
+    cardWeight: 1
+  turret5WaterHose:
+    fireRateMultiplier: 1
+    damageMultiplier: 1
+    rangeMultiplier: 1
+    cardWeight: 1
   routeDurationSeconds: 180
+  speedMultiplierWhenAccelerating: 1.35
+  speedMultiplierWhenOvercharged: 0.85
+  normalTrainLoopSound: Train
+  fastTrainLoopSound: FastTrain
+  wagonHealSound: WagonHeal
   isPaused: 0
   isWeaponOverchargeActive: 0
-  speedMultiplierWhenAccelerating: 1.35
-  turretFireRateMultiplierWhenOvercharged: 1.5
   globalAttackSpeedBonus: 0
   globalAttackRangeBonus: 0
   startMenuScene: StartMenu
@@ -1813,3 +2059,4 @@ SceneRoots:
   - {fileID: 1869996252}
   - {fileID: 1124266660}
   - {fileID: 525937044}
+  - {fileID: 405691609}

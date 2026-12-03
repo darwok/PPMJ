@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -6,11 +7,11 @@ using UnityEngine.UI;
 [System.Serializable]
 public class TurretTuning
 {
-    [Min(0.1f)] public float fireRateMultiplier = 1f;
-    [Min(0.1f)] public float damageMultiplier = 1f;
-    [Min(0.1f)] public float rangeMultiplier = 1f;
-    [Tooltip("Relative chance of this turret card appearing (0 = never)")]
-    [Min(0f)] public float cardWeight = 1f;
+    [Range(0.25f, 3f)] public float fireRateMultiplier = 1f;
+    [Range(0.25f, 3f)] public float damageMultiplier = 1f;
+    [Range(0.25f, 3f)] public float rangeMultiplier = 1f;
+    [Tooltip("Probabilidad relativa de que aparezca la carta de esta torreta (0 = nunca)")]
+    [Range(0f, 5f)] public float cardWeight = 1f;
 }
 
 public class GameManager : MonoBehaviour
@@ -40,22 +41,22 @@ public class GameManager : MonoBehaviour
     public Transform currentTarget;
 
     [Header("BALANCE - Vagones")]
-    [Min(1)] public int maxCargoWagons = 10;
-    [Min(1)] public float wagonMaxHealth = 150f;
-    [Min(1)] public float locomotiveMaxHealth = 150f;
+    [Range(1, 15)] public int maxCargoWagons = 10;
+    [Range(50f, 500f)] public float wagonMaxHealth = 150f;
+    [Range(50f, 500f)] public float locomotiveMaxHealth = 150f;
 
     [Header("BALANCE - Cartas")]
-    [Min(0.5f)] public float turretCardInterval = 6f;
-    [Min(0.5f)] public float wagonCardInterval = 15f;
+    [Range(1f, 20f)] public float turretCardInterval = 6f;
+    [Range(4f, 45f)] public float wagonCardInterval = 15f;
     [Range(1, 4)] public int maxCardsInHand = 4;
     [Range(0, 4)] public int startingCards = 2;
     public bool startingHandOnlyTurrets = false;
 
     [Header("BALANCE - Torretas (globales)")]
-    [Min(0.1f)] public float globalFireRateMultiplier = 1f;
-    [Min(0.1f)] public float globalDamageMultiplier = 1f;
-    [Min(0.1f)] public float globalRangeMultiplier = 1f;
-    [SerializeField] private float turretFireRateMultiplierWhenOvercharged = 1.5f;
+    [Range(0.25f, 3f)] public float globalFireRateMultiplier = 1f;
+    [Range(0.25f, 3f)] public float globalDamageMultiplier = 1f;
+    [Range(0.25f, 3f)] public float globalRangeMultiplier = 1f;
+    [Range(1f, 3f)][SerializeField] private float turretFireRateMultiplierWhenOvercharged = 1.5f;
 
     [Header("BALANCE - Torretas (por tipo)")]
     public TurretTuning turret1Area = new TurretTuning();
@@ -65,13 +66,22 @@ public class GameManager : MonoBehaviour
     public TurretTuning turret5WaterHose = new TurretTuning();
 
     [Header("BALANCE - Ruta / Velocidad")]
+    [Min(10f)]
     [SerializeField] private float routeDurationSeconds = 180f;
+    [Range(1f, 2.5f)]
     [SerializeField] private float speedMultiplierWhenAccelerating = 1.35f;
+    [Range(0.5f, 1.5f)]
     [SerializeField] private float speedMultiplierWhenOvercharged = 0.85f;
+
+    [Header("Audio del Tren (Nombres exactos en SoundList)")]
+    [SerializeField] private string normalTrainLoopSound = "Train";
+    [SerializeField] private string fastTrainLoopSound = "FastTrain";
+    [SerializeField] private string wagonHealSound = "WagonHeal";
 
     private float currentRouteTime;
     private bool gameEnded;
     private bool showingInlineLevelSummary;
+    private bool isFinishingWithHeal;
 
     public bool isPaused;
 
@@ -112,13 +122,30 @@ public class GameManager : MonoBehaviour
         RefreshContinueButtonState();
 
         if (SceneManager.GetActiveScene().name == gameScene)
+        {
             SpawnStartingTrain();
+            StartTrainAmbienceLoop();
+        }
 
         if (activeWagons.Count == 0)
             activeWagons.AddRange(
                 FindObjectsByType<WagonController>(FindObjectsSortMode.InstanceID));
 
         UpdatePrimaryTarget();
+    }
+
+    private void StartTrainAmbienceLoop()
+    {
+        if (SoundList.Instance == null) return;
+        string initialLoop = isWeaponOverchargeActive ? normalTrainLoopSound : fastTrainLoopSound;
+        SoundList.Instance.PlayLoopIfNotPlaying(initialLoop, 0.5f);
+    }
+
+    private void StopTrainAmbienceLoops()
+    {
+        if (SoundList.Instance == null) return;
+        SoundList.Instance.StopLoopWithFade(normalTrainLoopSound, 0.35f);
+        SoundList.Instance.StopLoopWithFade(fastTrainLoopSound, 0.35f);
     }
 
     private void SpawnStartingTrain()
@@ -304,7 +331,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (gameEnded || showingInlineLevelSummary || isPaused) return;
+        if (gameEnded || showingInlineLevelSummary || isPaused || isFinishingWithHeal) return;
 
         if (Input.GetKeyDown(KeyCode.Q))
         {
@@ -313,16 +340,71 @@ public class GameManager : MonoBehaviour
                 ? "SOBRECARGA DE TORRETAS"
                 : "ACELERACIÓN DE LOCOMOTORA";
             Debug.Log($"[Locomotora] Modo de energía cambiado a: {mode}");
+
+            if (SoundList.Instance != null)
+            {
+                if (isWeaponOverchargeActive)
+                    SoundList.Instance.CrossfadeLoop(fastTrainLoopSound, normalTrainLoopSound, 0.45f);
+                else
+                    SoundList.Instance.CrossfadeLoop(normalTrainLoopSound, fastTrainLoopSound, 0.45f);
+            }
         }
 
         if (Input.GetKeyDown(KeyCode.G))
             DetachLastCargoWagon();
 
-        float speedFactor = isWeaponOverchargeActive ? 1f : speedMultiplierWhenAccelerating;
-        currentRouteTime += Time.deltaTime * speedFactor;
+        // Pausar el avance del temporizador de ruta si estamos en medio del evento del Tren Enemigo o en Oleada Final
+        bool holdingForEvent =
+            (EnemyTrainController.Instance != null && EnemyTrainController.Instance.IsEventActive) ||
+            (EnemySpawnerAndTreadmill.Instance != null && EnemySpawnerAndTreadmill.Instance.IsFinalWaveInProgress);
 
-        if (currentRouteTime >= routeDurationSeconds)
-            CompleteZoneAndOpenSummary();
+        if (!holdingForEvent)
+        {
+            float speedFactor = isWeaponOverchargeActive ? 1f : speedMultiplierWhenAccelerating;
+            currentRouteTime += Time.deltaTime * speedFactor;
+
+            if (currentRouteTime >= routeDurationSeconds)
+            {
+                // Si la oleada final estaba programada pero todavía no arrancaba, dispararla antes de terminar
+                if (EnemySpawnerAndTreadmill.Instance != null &&
+                    EnemySpawnerAndTreadmill.Instance.TryForceStartScheduledFinalWave())
+                {
+                    return;
+                }
+
+                CompleteZoneAndOpenSummary();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cura visiblemente todos los vagones al 100% tras completar la Oleada Final y espera unos segundos antes de abrir LevelSummary.
+    /// </summary>
+    public void HealAllActiveWagonsToFullAndFinish(float showcaseSeconds = 2.2f)
+    {
+        if (gameEnded || isFinishingWithHeal) return;
+        StartCoroutine(HealAllWagonsAndFinishRoutine(showcaseSeconds));
+    }
+
+    private IEnumerator HealAllWagonsAndFinishRoutine(float showcaseSeconds)
+    {
+        isFinishingWithHeal = true;
+
+        if (SoundList.Instance != null)
+            SoundList.Instance.PlaySound(wagonHealSound);
+
+        foreach (WagonController wagon in activeWagons)
+        {
+            if (wagon != null && wagon.gameObject.activeInHierarchy)
+            {
+                wagon.HealToFull(showHealFeedback: true);
+            }
+        }
+
+        Debug.Log("[Tren] ¡Oleada final superada! Todos los vagones han sido curados al 100%.");
+        yield return new WaitForSeconds(showcaseSeconds);
+
+        CompleteZoneAndOpenSummary();
     }
 
     public void TogglePause()
@@ -449,6 +531,7 @@ public class GameManager : MonoBehaviour
         if (gameEnded) return;
 
         gameEnded = true;
+        StopTrainAmbienceLoops();
         Time.timeScale = 1f;
 
         if (Application.CanStreamedLevelBeLoaded(levelSummaryScene))
@@ -473,6 +556,7 @@ public class GameManager : MonoBehaviour
         if (gameEnded) return;
 
         gameEnded = true;
+        StopTrainAmbienceLoops();
         Time.timeScale = 1f;
         RunProgressionData.ClearSavedRun();
         SceneManager.LoadScene(gameOverScene);
@@ -502,6 +586,7 @@ public class GameManager : MonoBehaviour
 
     public void LoadStartMenu()
     {
+        StopTrainAmbienceLoops();
         Time.timeScale = 1f;
         SceneManager.LoadScene(startMenuScene);
     }
@@ -537,8 +622,8 @@ public class GameManager : MonoBehaviour
         float y = Screen.height * 0.72f;
 
         string label = hasSave
-            ? $"▶ Continuar Partida (Zona {RunProgressionData.State.currentZoneLevel})"
-            : "🔒 Continuar Partida (Sin datos guardados)";
+            ? $"Continuar Partida (Zona {RunProgressionData.State.currentZoneLevel})"
+            : "Continuar Partida (Sin datos guardados)";
 
         if (GUI.Button(new Rect(x, y, width, height), label, buttonStyle))
             ContinueSavedGameFromMenu();

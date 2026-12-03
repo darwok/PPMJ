@@ -4,16 +4,25 @@ public class Turret : MonoBehaviour
 {
     [SerializeField] private EnumCardType turretType = EnumCardType.Turret2_Rapid;
 
-    [Header("Atributos Base de la Torreta")]
+    [Header("Atributos Base de la Torreta (Sliders de Balance)")]
+    [Range(4f, 40f)]
     [SerializeField] private float range = 18f;
+    [Range(0.08f, 3.5f)]
     [SerializeField] private float fireRate = 0.4f;
+    [Range(1f, 150f)]
     [SerializeField] private float damage = 15f;
     [SerializeField] private bool isAreaDamage;
+    [Range(1.5f, 12f)]
     [SerializeField] private float areaRadius = 4.5f;
+    [Range(0.5f, 10f)]
     [Tooltip("Fuerza de empuje en metros (usada cuando esta torreta es Turret5_WaterHose)")]
     [SerializeField] private float baseWaterKnockbackForce = 3.5f;
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private Transform firePoint;
+
+    [Header("Audio (Nombres exactos en SoundList)")]
+    [SerializeField] private string[] rapidShotSounds = new string[] { "Shot1T", "Shot2T", "Shot3T" };
+    [SerializeField] private string heavyShotSound = "Sniper";
 
     private float effectiveRange;
     private float effectiveFireRate;
@@ -44,6 +53,9 @@ public class Turret : MonoBehaviour
 
     private void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+            return;
+
         EnemyFSM targetEnemy = FindNearestEnemy();
         if (targetEnemy == null)
             return;
@@ -127,5 +139,27 @@ public class Turret : MonoBehaviour
             homingTarget: target,
             customKnockbackForce: effectiveKnockback
         );
+
+        PlayFireSound();
+    }
+
+    private void PlayFireSound()
+    {
+        if (SoundList.Instance == null) return;
+
+        switch (turretType)
+        {
+            case EnumCardType.Turret2_Rapid:
+                SoundList.Instance.PlayRandomSound(rapidShotSounds, 0.94f, 1.06f);
+                break;
+            case EnumCardType.Turret3_Heavy:
+                SoundList.Instance.PlaySoundRandomPitch(heavyShotSound, 0.92f, 1.04f);
+                break;
+            case EnumCardType.Turret1_Area:
+                // La explosión y las esquirlas suenan en Bullet.cs (AreaBoom + Shrapnel1..6);
+                // aquí damos un disparo grave sutil para feedback de lanzamiento.
+                SoundList.Instance.PlaySoundRandomPitch(heavyShotSound, 0.72f, 0.80f);
+                break;
+        }
     }
 }

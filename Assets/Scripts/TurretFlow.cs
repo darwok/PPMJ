@@ -6,21 +6,36 @@ public class TurretFlow : MonoBehaviour
     [SerializeField] private EnumCardType turretType = EnumCardType.Turret4_Lanzallamas;
     [Tooltip("Activa esta casilla en el prefab de la Torreta 5 de Agua para que empuje enemigos sin hacer daño")]
     [SerializeField] private bool isWaterHoseKnockbackOnly = false;
+    [Range(0.2f, 6f)]
     [SerializeField] private float baseWaterKnockbackForce = 1.2f;
 
-    [Header("Atributos Base")]
+    [Header("Atributos Base (Sliders de Balance)")]
+    [Range(4f, 35f)]
     [SerializeField] private float range = 18f;
+    [Range(0.03f, 0.5f)]
     [SerializeField] private float fireRate = 0.08f;
+    [Range(0.5f, 30f)]
     [SerializeField] private float damage = 3f;
+    [Range(0.15f, 2f)]
     [SerializeField] private float projectileLifetime = 0.5f;
     [SerializeField] private GameObject bulletPrefab;
     [SerializeField] private Transform firePoint;
+
+    [Header("Audio de Flujo Continuo (Nombres exactos en SoundList)")]
+    [SerializeField] private string lavaStartSound = "LavaStart";
+    [SerializeField] private string lavaLoopSound = "LavaLoop";
+    [SerializeField] private string waterLoopSound = "WaterLoop";
+
+    // Contadores compartidos para que varias torretas del mismo tipo no se corten ni dejen pegado el loop al destruirse
+    private static int activeFireTurretsCount = 0;
+    private static int activeWaterTurretsCount = 0;
 
     private float effectiveRange;
     private float effectiveFireRate;
     private float effectiveDamage;
     private float effectiveKnockback;
     private float nextFireTime;
+    private bool isFiringAudioActive;
 
     private void Start()
     {
@@ -46,11 +61,32 @@ public class TurretFlow : MonoBehaviour
         }
     }
 
+    private void OnDisable()
+    {
+        SetFiringAudioState(false);
+    }
+
+    private void OnDestroy()
+    {
+        SetFiringAudioState(false);
+    }
+
     private void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+        {
+            SetFiringAudioState(false);
+            return;
+        }
+
         EnemyFSM targetEnemy = FindNearestEnemy();
         if (targetEnemy == null)
+        {
+            SetFiringAudioState(false);
             return;
+        }
+
+        SetFiringAudioState(true);
 
         Vector3 enemyCenter = targetEnemy.GetTargetCenter();
 
@@ -70,6 +106,48 @@ public class TurretFlow : MonoBehaviour
         {
             nextFireTime = Time.time + currentInterval;
             FireAt(enemyCenter);
+        }
+    }
+
+    private void SetFiringAudioState(bool firing)
+    {
+        if (isFiringAudioActive == firing) return;
+        isFiringAudioActive = firing;
+
+        if (SoundList.Instance == null) return;
+
+        if (isWaterHoseKnockbackOnly)
+        {
+            if (firing)
+            {
+                activeWaterTurretsCount++;
+                if (activeWaterTurretsCount == 1)
+                    SoundList.Instance.PlayLoopIfNotPlaying(waterLoopSound, 0.15f);
+            }
+            else
+            {
+                activeWaterTurretsCount = Mathf.Max(0, activeWaterTurretsCount - 1);
+                if (activeWaterTurretsCount == 0)
+                    SoundList.Instance.StopLoopWithFade(waterLoopSound, 0.2f);
+            }
+        }
+        else
+        {
+            if (firing)
+            {
+                activeFireTurretsCount++;
+                if (activeFireTurretsCount == 1)
+                {
+                    SoundList.Instance.PlaySound(lavaStartSound);
+                    SoundList.Instance.PlayLoopIfNotPlaying(lavaLoopSound, 0.15f);
+                }
+            }
+            else
+            {
+                activeFireTurretsCount = Mathf.Max(0, activeFireTurretsCount - 1);
+                if (activeFireTurretsCount == 0)
+                    SoundList.Instance.StopLoopWithFade(lavaLoopSound, 0.2f);
+            }
         }
     }
 

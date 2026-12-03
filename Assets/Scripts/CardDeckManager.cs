@@ -18,7 +18,13 @@ public class CardDeckManager : MonoBehaviour
     [SerializeField] private float couplingGapX = 0.25f;
     [SerializeField] private float targetWagonZ = 0f;
 
-    [Header("Debug")]
+    [Header("Audio (Nombres en SoundList)")]
+    [SerializeField] private string placeTurretSound = "CardPlace";
+    [SerializeField] private string attachWagonSound = "WagonAttach";
+
+    [Header("HUD Legacy y Debug")]
+    [Tooltip("Desactívalo cuando ya tengas las cartas conectadas en el Canvas")]
+    [SerializeField] private bool showLegacyOnGuiHud = true;
     [SerializeField] private bool enableDebugKeys = true;
 
     private int selectedHandIndex = -1;
@@ -112,7 +118,8 @@ public class CardDeckManager : MonoBehaviour
         if (Input.GetMouseButtonDown(1))
             selectedHandIndex = -1;
 
-        bool overHud = Input.mousePosition.x < 900f
+        bool overHud = showLegacyOnGuiHud
+            && Input.mousePosition.x < 900f
             && Screen.height - Input.mousePosition.y < 270f;
 
         bool overCameraButton = Input.mousePosition.x > Screen.width - 570f
@@ -271,6 +278,8 @@ public class CardDeckManager : MonoBehaviour
             if (prefab != null
                 && marker.ParentWagon.PlaceTurret(marker.SlotIndex, prefab))
             {
+                if (SoundList.Instance != null)
+                    SoundList.Instance.PlaySoundRandomPitch(placeTurretSound, 0.94f, 1.06f);
                 RemoveCardAt(selectedHandIndex);
                 return;
             }
@@ -289,6 +298,8 @@ public class CardDeckManager : MonoBehaviour
 
             if (prefab != null && wagon.PlaceTurret(slotIndex, prefab))
             {
+                if (SoundList.Instance != null)
+                    SoundList.Instance.PlaySoundRandomPitch(placeTurretSound, 0.94f, 1.06f);
                 RemoveCardAt(selectedHandIndex);
                 return;
             }
@@ -429,6 +440,9 @@ public class CardDeckManager : MonoBehaviour
 
         manager.RegisterWagon(newWagon);
 
+        if (SoundList.Instance != null)
+            SoundList.Instance.PlaySound(attachWagonSound);
+
         Debug.Log(
             $"[Tren] Vagón #{newNumber} creado detrás de {locomotive.name} " +
             $"en {newObject.transform.position}."
@@ -486,6 +500,9 @@ public class CardDeckManager : MonoBehaviour
 
     void OnGUI()
     {
+        if (!showLegacyOnGuiHud)
+            return;
+
         if (GameManager.Instance != null && GameManager.Instance.isPaused)
             return;
 
@@ -495,7 +512,7 @@ public class CardDeckManager : MonoBehaviour
         GUI.Box(new Rect(15, 15, 900, 260), "", boxStyle);
         GUI.Label(
             new Rect(25, 20, 880, 30),
-            "TREN 2112 — HUD DE GREYBOX (Hito 2 · First Playable)",
+            "TREN 2112 — HUD DE GREYBOX",
             titleStyle
         );
 
@@ -525,7 +542,7 @@ public class CardDeckManager : MonoBehaviour
 
         GUI.Label(
             new Rect(30, 112, 860, 24),
-            "CONTROLES: [WASD] Moverse  |  [Click Izq] Disparar  |  [X] Recargar  |  [V / Botón Der.] Vista General" + debugHint,
+            "CONTROLES: [WASD] Moverse  |  [Click Izq] Disparar  |  [X] Recargar  |  [V] Vista General" + debugHint,
             controlsStyle
         );
 

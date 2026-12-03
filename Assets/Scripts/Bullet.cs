@@ -3,11 +3,24 @@ using UnityEngine;
 
 public class Bullet : MonoBehaviour
 {
-    [Header("Ajustes del Proyectil")]
+    [Header("Ajustes del Proyectil (Sliders de Balance)")]
+    [Range(5f, 80f)]
     [SerializeField] private float speed = 28f;
+    [Range(0.2f, 8f)]
     [SerializeField] private float lifetime = 3f;
+    [Range(1f, 150f)]
     [SerializeField] private float damage = 25f;
+    [Range(0.1f, 2f)]
     [SerializeField] private float hitRadius = 0.45f;
+
+    [Header("Audio de Área y Esquirlas (Nombres exactos en SoundList)")]
+    [SerializeField] private string areaBoomSound = "AreaBoom";
+    [SerializeField]
+    private string[] shrapnelSounds = new string[]
+    {
+        "Shrapnel1", "Shrapnel2", "Shrapnel3",
+        "Shrapnel4", "Shrapnel5", "Shrapnel6"
+    };
 
     private bool isAreaClusterBullet;
     private float areaExplosionRadius;
@@ -153,6 +166,9 @@ public class Bullet : MonoBehaviour
 
     private void Update()
     {
+        if (GameManager.Instance != null && GameManager.Instance.isPaused)
+            return;
+
         if (Time.time >= deactivateTime)
         {
             ReturnToPool();
@@ -242,6 +258,12 @@ public class Bullet : MonoBehaviour
 
     private void DetonateAreaCluster(Vector3 impactPoint)
     {
+        if (SoundList.Instance != null)
+        {
+            SoundList.Instance.PlaySoundAtPosition(areaBoomSound, impactPoint, 0.4f, 0.92f, 1.08f);
+            SoundList.Instance.PlayRandomSound(shrapnelSounds, 0.90f, 1.12f);
+        }
+
         Collider[] hits = Physics.OverlapSphere(
             impactPoint,
             areaExplosionRadius,

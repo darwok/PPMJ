@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class WagonController : MonoBehaviour
 {
     [Header("Configuración del Vagón")]
     [Tooltip("Marcar TRUE en la locomotora (no lleva torretas)")]
     [SerializeField] private bool isLocomotive;
+    [Range(50f, 500f)]
     [SerializeField] private float maxHealth = 150f;
     [SerializeField] private float currentHealth;
 
@@ -23,13 +25,26 @@ public class WagonController : MonoBehaviour
     private Component[] installedTurrets = new Component[2];
 
     [Header("Vagón desprendido")]
-    [Min(0.01f)]
+    [Range(5f, 30f)]
     [SerializeField] private float detachedSpeed = 14f;
     [SerializeField] private float detachedDespawnX = -60f;
+
+    [Header("Barra de Vida Visible (World Space)")]
+    [SerializeField] private bool showHealthBar = true;
+    [SerializeField] private float healthBarHeightOffset = 1.15f;
+    [SerializeField] private Vector2 healthBarWorldSize = new Vector2(4.2f, 0.45f);
+
+    [Header("Audio (Nombres en SoundList)")]
+    [SerializeField] private string detachOrDestroySound = "WagonDetach";
 
     private bool removed;
     private bool detached;
     private readonly HashSet<EnemyFSM> hitEnemies = new HashSet<EnemyFSM>();
+
+    // Referencias internas de la barra de vida World-Space
+    private Canvas healthBarCanvas;
+    private Image healthBarFill;
+    private float healFlashTimer;
 
     public bool IsLocomotive => isLocomotive;
     public float CurrentHealth => currentHealth;
@@ -37,8 +52,6 @@ public class WagonController : MonoBehaviour
 
     void Awake()
     {
-        maxHealth += RunProgressionData.GetExtraMaxHealthForNewWagon();
-        currentHealth = maxHealth;
         installedTurrets = new Component[2];
 
         if (!overrideYPosition)
@@ -48,18 +61,104 @@ public class WagonController : MonoBehaviour
         if (lowerName.Contains("locomot") || lowerName.Contains("ejemplo"))
             isLocomotive = true;
 
+        // Sincronizar con el balance centralizado de GameManager + perks acumulados
+        if (GameManager.Instance != null)
+        {
+            maxHealth = isLocomotive
+                ? GameManager.Instance.locomotiveMaxHealth
+                : GameManager.Instance.wagonMaxHealth;
+        }
+
+        maxHealth += RunProgressionData.GetExtraMaxHealthForNewWagon();
+        currentHealth = maxHealth;
+
         AlignChildMeshToZ(targetZPosition);
 
         if (isLocomotive)
             RemoveRoofSlots();
         else
             CreateOrRefreshRoofSlots();
+
+        if (showHealthBar)
+            CreateWorldHealthBar();
     }
 
     void Start()
     {
         if (GameManager.Instance != null)
             GameManager.Instance.RegisterWagon(this);
+
+        UpdateHealthBarVisual();
+    }
+
+    private void CreateWorldHealthBar()
+    {
+        Bounds bounds = GetWorldBounds();
+
+        GameObject canvasObj = new GameObject("WagonHealthBar_Canvas");
+        canvasObj.transform.SetParent(transform, true);
+        canvasObj.transform.position = new Vector3(
+            bounds.center.x,
+            bounds.max.y + healthBarHeightOffset,
+            bounds.min.z - 0.35f
+        );
+
+        healthBarCanvas = canvasObj.AddComponent<Canvas>();
+        healthBarCanvas.renderMode = RenderMode.WorldSpace;
+        healthBarCanvas.sortingOrder = 25;
+
+        RectTransform canvasRect = canvasObj.GetComponent<RectTransform>();
+        canvasRect.sizeDelta = healthBarWorldSize;
+        canvasRect.localScale = Vector3.one;
+
+        // Marco / fondo oscuro
+        GameObject bgObj = new GameObject("BG");
+        bgObj.transform.SetParent(canvasObj.transform, false);
+        Image bgImg = bgObj.AddComponent<Image>();
+        bgImg.color = new Color(0.08f, 0.09f, 0.12f, 0.85f);
+        RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+        bgRect.anchorMin = Vector2.zero;
+        bgRect.anchorMax = Vector2.one;
+        bgRect.offsetMin = Vector2.zero;
+        bgRect.offsetMax = Vector2.zero;
+
+        // Relleno dinámico
+        GameObject fillObj = new GameObject("Fill");
+        fillObj.transform.SetParent(bgObj.transform, false);
+        healthBarFill = fillObj.AddComponent<Image>();
+        healthBarFill.color = new Color(0.22f, 0.82f, 0.36f, 1f);
+        RectTransform fillRect = fillObj.GetComponent<RectTransform>();
+        fillRect.anchorMin = new Vector2(0f, 0f);
+        fillRect.anchorMax = new Vector2(1f, 1f);
+        fillRect.pivot = new Vector2(0f, 0.5f);
+        fillRect.offsetMin = new Vector2(0.08f, 0.06f);
+        fillRect.offsetMax = new Vector2(-0.08f, -0.06f);
+    }
+
+    private void UpdateHealthBarVisual()
+    {
+        if (healthBarFill == null) return;
+
+        float pct = Mathf.Clamp01(currentHealth / Mathf.Max(1f, maxHealth));
+        RectTransform fillRect = healthBarFill.rectTransform;
+        fillRect.anchorMax = new Vector2(pct, 1f);
+
+        if (healFlashTimer > 0f)
+        {
+            healthBarFill.color = new Color(0.35f, 1f, 0.65f, 1f);
+        }
+        else if (pct > 0.6f)
+        {
+            healthBarFill.color = new Color(0.22f, 0.82f, 0.36f, 1f); // Verde
+        }
+        else if (pct > 0.3f)
+        {
+            healthBarFill.color = new Color(0.96f, 0.76f, 0.14f, 1f); // Amarillo
+        }
+        else
+        {
+            healthBarFill.color = new Color(0.92f, 0.22f, 0.22f, 1f); // Rojo crítico
+        }
     }
 
     void FixedUpdate()
@@ -109,7 +208,8 @@ public class WagonController : MonoBehaviour
         {
             if (child.GetComponent<TurretSlotMarker>() != null
                 || child.GetComponent<Turret>() != null
-                || child.GetComponent<TurretFlow>() != null)
+                || child.GetComponent<TurretFlow>() != null
+                || child.GetComponent<Canvas>() != null)
                 continue;
 
             if (Mathf.Abs(child.localPosition.z) > 2.8f)
@@ -128,6 +228,19 @@ public class WagonController : MonoBehaviour
             Vector3 position = transform.position;
             position.y = targetYPosition;
             transform.position = position;
+        }
+
+        // Orientar la barra de vida hacia la cámara (Billboard)
+        if (healthBarCanvas != null && Camera.main != null)
+        {
+            healthBarCanvas.transform.rotation = Camera.main.transform.rotation;
+        }
+
+        if (healFlashTimer > 0f)
+        {
+            healFlashTimer -= Time.deltaTime;
+            if (healFlashTimer <= 0f)
+                UpdateHealthBarVisual();
         }
 
         if (installedTurrets == null || turretSlots == null) return;
@@ -263,14 +376,33 @@ public class WagonController : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        currentHealth -= amount;
+        if (removed || amount <= 0f) return;
+
+        currentHealth = Mathf.Max(0f, currentHealth - amount);
+        UpdateHealthBarVisual();
+
         if (currentHealth <= 0f)
             DestroyOrDetachWagon();
     }
 
     public void HealWagon(float amount)
     {
+        if (removed || amount <= 0f) return;
+
         currentHealth = Mathf.Min(maxHealth, currentHealth + amount);
+        healFlashTimer = 0.8f;
+        UpdateHealthBarVisual();
+    }
+
+    public void HealToFull(bool showHealFeedback = true)
+    {
+        if (removed) return;
+
+        currentHealth = maxHealth;
+        if (showHealFeedback)
+            healFlashTimer = 2.0f;
+
+        UpdateHealthBarVisual();
     }
 
     public void DestroyOrDetachWagon()
@@ -287,6 +419,12 @@ public class WagonController : MonoBehaviour
     {
         if (removed) return;
         removed = true;
+
+        if (SoundList.Instance != null)
+            SoundList.Instance.PlaySoundAtPosition(detachOrDestroySound, transform.position, 0.4f);
+
+        if (healthBarCanvas != null)
+            healthBarCanvas.gameObject.SetActive(false);
 
         if (installedTurrets != null)
         {

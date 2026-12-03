@@ -505,6 +505,8 @@ MonoBehaviour:
   bulletDamage: 25
   magSize: 20
   reloadTime: 1.5
+  shootSound: PlayerShoot
+  reloadSound: PlayerReload
 --- !u!114 &164591255
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3123,6 +3125,7 @@ RectTransform:
   m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1851714603}
   - {fileID: 1267078743}
   - {fileID: 646292015}
   m_Father: {fileID: 0}
@@ -3145,6 +3148,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHUD
   distanceSlider: {fileID: 1267078742}
+  syncWithGameManager: 1
   totalTime: 60
   totalDistance: 1000
   useGlobalTime: 1
@@ -3296,6 +3300,74 @@ MonoBehaviour:
     y: 0
     width: 1
     height: 1
+--- !u!1 &687015030
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 687015032}
+  - component: {fileID: 687015031}
+  m_Layer: 0
+  m_Name: _TutorialManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &687015031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 687015030}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa1ea2734c2b24e4ba09973446b723ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TutorialManager
+  enableFirstTimeStagedTutorial: 1
+  resetTutorialOnStartForTesting: 0
+  delayBeforeFirstPopup: 1
+  gameplaySecondsBetweenPopups: 5
+  tutorialPanel: {fileID: 1851714606}
+  tutorialText: {fileID: 1851714605}
+  continueButton: {fileID: 1851714604}
+  skipButton: {fileID: 1851714602}
+  stage1MovementAndShoot: "<b>\xA1Bienvenido a TREN 2112!</b>\nUsa <b>WASD</b> para
+    caminar dentro de los vagones.\nApunta con el rat\xF3n, dispara con <b>Clic Izquierdo</b>
+    y recarga con <b>X</b>."
+  stage2CardsAndTrain: "<b>Cartas, Torretas y Vagones</b>\nCada pocos segundos recibir\xE1s
+    cartas en tu mano. Presiona <b>1 - 4</b> (o da clic en la carta) y luego haz
+    clic en el techo de un vag\xF3n para colocar torretas o acoplar nuevos vagones.\nUsa
+    <b>V</b> para cambiar la c\xE1mara, <b>Q</b> para alternar Aceleraci\xF3n / Sobrecarga
+    y <b>G</b> para soltar el \xFAltimo vag\xF3n."
+  stage3PauseAndGoal: "<b>Pausa y Objetivo</b>\nProtege tus vagones hasta completar
+    el recorrido. Puedes abrir el Men\xFA de Pausa en cualquier momento con <b>ESC</b>
+    o <b>P</b> para ajustar volumen o volver a ver este tutorial."
+  stage4EnemyTrainEvent: "<b>\xA1Tren Enemigo Detectado!</b>\nMientras el Tren Enemigo
+    est\xE9 en las v\xEDas paralelas, los zombies dejar\xE1n de aparecer.\nDestr\xFAyelo
+    antes de que escape, ac\xE9rcate a la orilla norte y presiona <b>Espacio</b>
+    para saltar, recoger su <b>Perk</b> junto a la locomotora y regresar a tu tren
+    antes de que explote."
+--- !u!4 &687015032
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 687015030}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 998.0193, y: 547.6064, z: 0.91711}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &700632793
 GameObject:
   m_ObjectHideFlags: 0
@@ -7637,7 +7709,7 @@ GameObject:
   - component: {fileID: 1775504017}
   - component: {fileID: 1775504016}
   m_Layer: 0
-  m_Name: TimeManager
+  m_Name: _TimeManager
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7844,6 +7916,182 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1848801007}
   m_CullTransparentMesh: 1
+--- !u!1001 &1851714601
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 625184065}
+    m_Modifications:
+    - target: {fileID: 600543454399149173, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 600543454399149173, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 600543454399149173, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 1603.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 600543454399149173, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -75
+      objectReference: {fileID: 0}
+    - target: {fileID: 2702577458625785285, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2702577458625785285, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2702577458625785285, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 970.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2702577458625785285, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: -75
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.91711
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7015338264420831163, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_Name
+      value: TutorialPanel
+      objectReference: {fileID: 0}
+    - target: {fileID: 7015338264420831163, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+--- !u!114 &1851714602 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2927048587666557837, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+  m_PrefabInstance: {fileID: 1851714601}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!224 &1851714603 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 6500859854955662882, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+  m_PrefabInstance: {fileID: 1851714601}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1851714604 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1956086546970223259, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+  m_PrefabInstance: {fileID: 1851714601}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Button
+--- !u!114 &1851714605 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2848764870723151237, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+  m_PrefabInstance: {fileID: 1851714601}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+--- !u!1 &1851714606 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7015338264420831163, guid: 56fbe986c5b9f1f4ba0b5ff5401d29b7, type: 3}
+  m_PrefabInstance: {fileID: 1851714601}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1890382892
 GameObject:
   m_ObjectHideFlags: 0
@@ -8159,6 +8407,10 @@ MonoBehaviour:
     spawnInterval: 7
   spawnRadius: 60
   spawnHeightOffset: 0.1
+  finalWaveTriggerRouteProgress: 0.85
+  finalWaveEnemyCount: 14
+  finalWaveSpawnInterval: 0.55
+  healShowcaseDuration: 2.2
   railTag: Rail
   treeTag: Tree
   baseScrollSpeed: 14
@@ -8229,6 +8481,9 @@ MonoBehaviour:
   routeDurationSeconds: 600
   speedMultiplierWhenAccelerating: 2
   speedMultiplierWhenOvercharged: 1.4
+  normalTrainLoopSound: Train
+  fastTrainLoopSound: FastTrain
+  wagonHealSound: WagonHeal
   isPaused: 0
   isWeaponOverchargeActive: 0
   globalAttackSpeedBonus: 0
@@ -8274,6 +8529,9 @@ MonoBehaviour:
   cargoWagonPrefab: {fileID: 8871773992570484697, guid: 776640f1fc96c074e949e5e6531c05c8, type: 3}
   couplingGapX: 0.25
   targetWagonZ: 2.1
+  placeTurretSound: CardPlace
+  attachWagonSound: WagonAttach
+  showLegacyOnGuiHud: 1
   enableDebugKeys: 1
 --- !u!1 &2007101884
 GameObject:
@@ -8500,6 +8758,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9865b8ce98f506843bf7103d554df660, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuManager
+  startMenuScene: StartMenu
+  gameScene: GameScene
+  levelSummaryScene: LevelSummary
+  victoryScene: Victory
+  gameOverScene: GameOver
+  continueButton: {fileID: 0}
 --- !u!114 &2029835998
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9035,13 +9299,14 @@ SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
   - {fileID: 330585546}
-  - {fileID: 625184065}
   - {fileID: 410087041}
+  - {fileID: 625184065}
   - {fileID: 832575519}
   - {fileID: 321245427}
-  - {fileID: 1988640530}
   - {fileID: 2066872867}
   - {fileID: 339771688}
   - {fileID: 986087854}
-  - {fileID: 572057322}
+  - {fileID: 1988640530}
   - {fileID: 1775504017}
+  - {fileID: 687015032}
+  - {fileID: 572057322}
