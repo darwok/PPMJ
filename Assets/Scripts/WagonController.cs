@@ -4,15 +4,15 @@ using UnityEngine.UI;
 
 public class WagonController : MonoBehaviour
 {
-    [Header("ConfiguraciÛn del VagÛn")]
+    [Header("Configuraci√≥n del Vag√≥n")]
     [Tooltip("Marcar TRUE en la locomotora (no lleva torretas)")]
     [SerializeField] private bool isLocomotive;
     [Range(50f, 500f)]
     [SerializeField] private float maxHealth = 150f;
     [SerializeField] private float currentHealth;
 
-    [Header("PosiciÛn del VagÛn")]
-    [Tooltip("Si est· desactivado, se conserva la altura Y del prefab")]
+    [Header("Posici√≥n del Vag√≥n")]
+    [Tooltip("Si est√° desactivado, se conserva la altura Y del prefab")]
     [SerializeField] private bool overrideYPosition = false;
     [SerializeField] private float targetYPosition = 0f;
     [SerializeField] private float targetZPosition = 0f;
@@ -20,14 +20,19 @@ public class WagonController : MonoBehaviour
     [Header("Altura de Torretas")]
     public float turretHeightOffset = 1.6f;
 
-    [Header("Nodos de ColocaciÛn de Torretas")]
+    [Header("Nodos de Colocaci√≥n de Torretas")]
     public Transform[] turretSlots = new Transform[2];
     private Component[] installedTurrets = new Component[2];
 
-    [Header("VagÛn desprendido")]
+    [Header("Vag√≥n desprendido y Explosi√≥n (Particle System)")]
     [Range(5f, 30f)]
     [SerializeField] private float detachedSpeed = 14f;
     [SerializeField] private float detachedDespawnX = -60f;
+    [Range(0.5f, 3.0f)]
+    [Tooltip("Segundos tras descartar un vag√≥n antes de que explote")]
+    [SerializeField] private float detachedExplodeDelay = 1.5f;
+    [Tooltip("Arrastra aqu√≠ tu Prefab del Particle System de explosi√≥n")]
+    [SerializeField] private GameObject explosionParticlesPrefab;
 
     [Header("Barra de Vida Visible (World Space)")]
     [SerializeField] private bool showHealthBar = true;
@@ -35,16 +40,19 @@ public class WagonController : MonoBehaviour
     [SerializeField] private Vector2 healthBarWorldSize = new Vector2(4.2f, 0.45f);
 
     [Header("Audio (Nombres en SoundList)")]
-    [SerializeField] private string detachOrDestroySound = "WagonDetach";
+    [SerializeField] private string detachSound = "WagonDetach";
+    [SerializeField] private string explodeSound = "AreaBoom";
 
     private bool removed;
     private bool detached;
+    private float detachedTimer;
     private readonly HashSet<EnemyFSM> hitEnemies = new HashSet<EnemyFSM>();
 
-    // Referencias internas de la barra de vida World-Space
     private Canvas healthBarCanvas;
     private Image healthBarFill;
     private float healFlashTimer;
+    private DamageHitFlash hitFlash;
+    private float nextDamageFlashTime;
 
     public bool IsLocomotive => isLocomotive;
     public float CurrentHealth => currentHealth;
@@ -53,6 +61,8 @@ public class WagonController : MonoBehaviour
     void Awake()
     {
         installedTurrets = new Component[2];
+        hitFlash = GetComponent<DamageHitFlash>();
+        if (hitFlash == null) hitFlash = gameObject.AddComponent<DamageHitFlash>();
 
         if (!overrideYPosition)
             targetYPosition = transform.position.y;
@@ -61,7 +71,6 @@ public class WagonController : MonoBehaviour
         if (lowerName.Contains("locomot") || lowerName.Contains("ejemplo"))
             isLocomotive = true;
 
-        // Sincronizar con el balance centralizado de GameManager + perks acumulados
         if (GameManager.Instance != null)
         {
             maxHealth = isLocomotive
@@ -111,7 +120,6 @@ public class WagonController : MonoBehaviour
         canvasRect.sizeDelta = healthBarWorldSize;
         canvasRect.localScale = Vector3.one;
 
-        // Marco / fondo oscuro
         GameObject bgObj = new GameObject("BG");
         bgObj.transform.SetParent(canvasObj.transform, false);
         Image bgImg = bgObj.AddComponent<Image>();
@@ -122,7 +130,6 @@ public class WagonController : MonoBehaviour
         bgRect.offsetMin = Vector2.zero;
         bgRect.offsetMax = Vector2.zero;
 
-        // Relleno din·mico
         GameObject fillObj = new GameObject("Fill");
         fillObj.transform.SetParent(bgObj.transform, false);
         healthBarFill = fillObj.AddComponent<Image>();
@@ -144,21 +151,13 @@ public class WagonController : MonoBehaviour
         fillRect.anchorMax = new Vector2(pct, 1f);
 
         if (healFlashTimer > 0f)
-        {
             healthBarFill.color = new Color(0.35f, 1f, 0.65f, 1f);
-        }
         else if (pct > 0.6f)
-        {
-            healthBarFill.color = new Color(0.22f, 0.82f, 0.36f, 1f); // Verde
-        }
+            healthBarFill.color = new Color(0.22f, 0.82f, 0.36f, 1f);
         else if (pct > 0.3f)
-        {
-            healthBarFill.color = new Color(0.96f, 0.76f, 0.14f, 1f); // Amarillo
-        }
+            healthBarFill.color = new Color(0.96f, 0.76f, 0.14f, 1f);
         else
-        {
-            healthBarFill.color = new Color(0.92f, 0.22f, 0.22f, 1f); // Rojo crÌtico
-        }
+            healthBarFill.color = new Color(0.92f, 0.22f, 0.22f, 1f);
     }
 
     void FixedUpdate()
@@ -181,8 +180,30 @@ public class WagonController : MonoBehaviour
 
         transform.position += Vector3.left * distance;
 
-        if (transform.position.x <= detachedDespawnX)
+        detachedTimer += Time.fixedDeltaTime;
+        if (detachedTimer >= detachedExplodeDelay || transform.position.x <= detachedDespawnX)
+        {
+            if (TrainCameraController.Instance != null)
+                TrainCameraController.Instance.TriggerShake(0.35f, 0.45f);
+
+            SpawnExplosionEffect(bounds.center);
             Destroy(gameObject);
+        }
+    }
+
+    private void SpawnExplosionEffect(Vector3 position)
+    {
+        if (explosionParticlesPrefab != null)
+        {
+            GameObject fx = Instantiate(explosionParticlesPrefab, position, Quaternion.identity);
+            Destroy(fx, 4f);
+        }
+
+        if (SoundList.Instance != null)
+        {
+            string sfx = SoundList.Instance.HasSound("EnemyTrainExplode") ? "EnemyTrainExplode" : explodeSound;
+            SoundList.Instance.PlaySoundAtPosition(sfx, position, 0.35f, 0.85f, 1.05f);
+        }
     }
 
     private void HitEnemy(Collider col)
@@ -230,7 +251,6 @@ public class WagonController : MonoBehaviour
             transform.position = position;
         }
 
-        // Orientar la barra de vida hacia la c·mara (Billboard)
         if (healthBarCanvas != null && Camera.main != null)
         {
             healthBarCanvas.transform.rotation = Camera.main.transform.rotation;
@@ -370,7 +390,7 @@ public class WagonController : MonoBehaviour
         if (turret == null) turret = turretObject.AddComponent<Turret>();
 
         installedTurrets[slotIndex] = turret;
-        Debug.Log($"[VagÛn {name}] Torreta {turretPrefab.name} colocada en espacio {slotIndex + 1}/2.");
+        Debug.Log($"[Vag√≥n {name}] Torreta {turretPrefab.name} colocada en espacio {slotIndex + 1}/2.");
         return true;
     }
 
@@ -380,6 +400,13 @@ public class WagonController : MonoBehaviour
 
         currentHealth = Mathf.Max(0f, currentHealth - amount);
         UpdateHealthBarVisual();
+
+        // Feedback Fresnel r√≠tmico sin parpadear cada frame
+        if (hitFlash != null && Time.time >= nextDamageFlashTime)
+        {
+            nextDamageFlashTime = Time.time + 0.22f;
+            hitFlash.TriggerFlash();
+        }
 
         if (currentHealth <= 0f)
             DestroyOrDetachWagon();
@@ -420,8 +447,7 @@ public class WagonController : MonoBehaviour
         if (removed) return;
         removed = true;
 
-        if (SoundList.Instance != null)
-            SoundList.Instance.PlaySoundAtPosition(detachOrDestroySound, transform.position, 0.4f);
+        Bounds bounds = GetWorldBounds();
 
         if (healthBarCanvas != null)
             healthBarCanvas.gameObject.SetActive(false);
@@ -441,7 +467,6 @@ public class WagonController : MonoBehaviour
 
         if (player != null && manager != null)
         {
-            Bounds bounds = GetWorldBounds();
             if (Vector3.Distance(player.transform.position, bounds.center) < bounds.extents.x + 3f)
             {
                 foreach (WagonController wagon in manager.activeWagons)
@@ -459,11 +484,21 @@ public class WagonController : MonoBehaviour
 
         if (!detach)
         {
+            // Destruido por da√±o de enemigos: Camera Shake + Explosi√≥n inmediata
+            if (TrainCameraController.Instance != null)
+                TrainCameraController.Instance.TriggerShake();
+
+            SpawnExplosionEffect(bounds.center);
             Destroy(gameObject);
             return;
         }
 
+        // Descartado manualmente con [G]: sin Camera Shake, avanza hacia atr√°s y explota tras detachedExplodeDelay
+        if (SoundList.Instance != null)
+            SoundList.Instance.PlaySoundAtPosition(detachSound, bounds.center, 0.4f);
+
         detached = true;
+        detachedTimer = 0f;
         foreach (Collider col in GetComponentsInChildren<Collider>())
         {
             if (col.GetComponentInParent<TurretSlotMarker>() != null) continue;

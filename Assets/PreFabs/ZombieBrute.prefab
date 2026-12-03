@@ -246,6 +246,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Fast Run
       objectReference: {fileID: 0}
+    - target: {fileID: 5613815499662603714, guid: 2f9c91325f31f0c419dbfb10d8cefd93, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

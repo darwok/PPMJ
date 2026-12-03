@@ -31,10 +31,15 @@ public class Level2 : MonoBehaviour
 
     void Start()
     {
-        if (LevelIndex > 0 && floorRenderer != null
+        // Sincroniza con la zona guardada en disco (Continuar Partida) sin romper el avance manual con AdvanceLevel()
+        int savedLevelIndex = Mathf.Max(0, RunProgressionData.State.currentZoneLevel - 1);
+        int effectiveLevelIndex = Mathf.Max(LevelIndex, savedLevelIndex);
+        LevelIndex = effectiveLevelIndex;
+
+        if (effectiveLevelIndex > 0 && floorRenderer != null
             && levelFloorTextures != null && levelFloorTextures.Length > 0)
         {
-            Texture texture = levelFloorTextures[(LevelIndex - 1) % levelFloorTextures.Length];
+            Texture texture = levelFloorTextures[(effectiveLevelIndex - 1) % levelFloorTextures.Length];
             if (texture != null)
                 floorRenderer.material.mainTexture = texture;
         }
@@ -42,7 +47,7 @@ public class Level2 : MonoBehaviour
         if (EnemySpawnerAndTreadmill.Instance != null)
         {
             EnemySpawnerAndTreadmill.Instance.SetLevelSpawnMultiplier(
-                1f + LevelIndex * spawnRateIncreasePerLevel);
+                1f + effectiveLevelIndex * spawnRateIncreasePerLevel);
         }
     }
 }

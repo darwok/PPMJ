@@ -18,17 +18,41 @@ public class TrainCameraController : MonoBehaviour
     [SerializeField] private Vector3 overviewRotationEuler = new Vector3(52f, 0f, 0f);
     [SerializeField] private float overviewFOV = 58f;
 
+    [Header("Efecto de Cámara Flotante / Viento (Ajustable en Inspector)")]
+    [SerializeField] private bool enableWindFloat = true;
+    [Range(0f, 0.8f)]
+    [Tooltip("Qué tanto se desplaza suavemente la cámara por el viento")]
+    [SerializeField] private float windPositionAmplitude = 0.18f;
+    [Range(0f, 3f)]
+    [Tooltip("Leve balanceo de rotación (grados) provocado por el viento")]
+    [SerializeField] private float windRotationAmplitude = 0.45f;
+    [Range(0.1f, 2f)]
+    [Tooltip("Velocidad del vaivén del viento")]
+    [SerializeField] private float windFrequency = 0.45f;
+
+    [Header("Camera Shake (Explosiones y Pérdida de Vagones)")]
+    [Range(0.1f, 1.5f)]
+    [SerializeField] private float defaultShakeDuration = 0.45f;
+    [Range(0.1f, 2.5f)]
+    [SerializeField] private float defaultShakeMagnitude = 0.65f;
+
     [Header("Suavizado y Controles de Cambio de Vista")]
     [SerializeField] private float positionSmoothTime = 0.18f;
     [SerializeField] private float rotationLerpSpeed = 8f;
     [SerializeField] private KeyCode toggleViewKey = KeyCode.V;
-    [Tooltip("Desactivado por defecto para no dibujar botones por c�digo; usa la tecla V o con�ctalo a un bot�n de Canvas")]
     [SerializeField] private bool showOnScreenToggleButton = false;
 
     private bool isOverviewMode = false;
     private Vector3 currentVelocity;
+    private Vector3 basePosition;
+    private Quaternion baseRotation;
     private Camera cam;
     private GUIStyle camButtonStyle;
+
+    private float shakeTimer = 0f;
+    private float shakeDuration = 0.45f;
+    private float shakeMagnitude = 0.65f;
+    private float windTime = 0f;
 
     public bool IsOverviewMode => isOverviewMode;
 
@@ -36,6 +60,8 @@ public class TrainCameraController : MonoBehaviour
     {
         Instance = this;
         cam = GetComponent<Camera>();
+        basePosition = transform.position;
+        baseRotation = transform.rotation;
     }
 
     void Start()
@@ -79,13 +105,57 @@ public class TrainCameraController : MonoBehaviour
             GetTrainOverviewTarget(out targetPos, out targetRot, out targetFov);
         }
 
-        transform.position = Vector3.SmoothDamp(transform.position, targetPos, ref currentVelocity, positionSmoothTime);
-        transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationLerpSpeed * Time.deltaTime);
+        basePosition = Vector3.SmoothDamp(basePosition, targetPos, ref currentVelocity, positionSmoothTime);
+        baseRotation = Quaternion.Slerp(baseRotation, targetRot, rotationLerpSpeed * Time.deltaTime);
+
+        // 1. Flotación orgánica tipo viento (Perlin Noise)
+        Vector3 windPosOffset = Vector3.zero;
+        Quaternion windRotOffset = Quaternion.identity;
+        if (enableWindFloat)
+        {
+            windTime += Time.deltaTime * windFrequency;
+            float nx = (Mathf.PerlinNoise(windTime, 0.37f) - 0.5f) * 2f;
+            float ny = (Mathf.PerlinNoise(0.73f, windTime) - 0.5f) * 2f;
+            float nz = (Mathf.PerlinNoise(windTime + 11.4f, 4.2f) - 0.5f) * 2f;
+
+            windPosOffset = new Vector3(nx * windPositionAmplitude, ny * windPositionAmplitude, 0f);
+            windRotOffset = Quaternion.Euler(
+                ny * windRotationAmplitude,
+                nx * (windRotationAmplitude * 0.5f),
+                nz * windRotationAmplitude
+            );
+        }
+
+        // 2. Camera Shake (explosiones de vagones o tren enemigo)
+        Vector3 shakeOffset = Vector3.zero;
+        if (shakeTimer > 0f)
+        {
+            shakeTimer -= Time.deltaTime;
+            float damper = Mathf.Clamp01(shakeTimer / Mathf.Max(0.01f, shakeDuration));
+            shakeOffset = Random.insideUnitSphere * (shakeMagnitude * damper);
+        }
+
+        transform.position = basePosition + windPosOffset + shakeOffset;
+        transform.rotation = baseRotation * windRotOffset;
 
         if (cam != null && !cam.orthographic)
         {
             cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, targetFov, rotationLerpSpeed * Time.deltaTime);
         }
+    }
+
+    public void TriggerShake(float customDuration = -1f, float customMagnitude = -1f)
+    {
+        float newDuration = customDuration > 0f ? customDuration : defaultShakeDuration;
+        float newMagnitude = customMagnitude > 0f ? customMagnitude : defaultShakeMagnitude;
+
+        // Si ya hay un shake más fuerte activo, no lo pisamos con uno más débil
+        if (shakeTimer > 0f && newMagnitude < shakeMagnitude * 0.7f)
+            return;
+
+        shakeDuration = newDuration;
+        shakeMagnitude = newMagnitude;
+        shakeTimer = shakeDuration;
     }
 
     private void GetTrainOverviewTarget(out Vector3 targetPos, out Quaternion targetRot, out float targetFov)
@@ -129,7 +199,7 @@ public class TrainCameraController : MonoBehaviour
     {
         isOverviewMode = !isOverviewMode;
         string modeText = isOverviewMode ? "VISTA GENERAL (Overview de Vagones)" : "SEGUIR AL PLAYER (Zoom Cercano)";
-        Debug.Log($"[C�mara] Cambiada a: {modeText}");
+        Debug.Log($"[Cámara] Cambiada a: {modeText}");
     }
 
     public void SetOverviewMode(bool overview)

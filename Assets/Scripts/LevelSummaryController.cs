@@ -1,4 +1,4 @@
-﻿using TMPro;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -146,6 +146,7 @@ public class LevelSummaryController : MonoBehaviour
     {
         if (SoundList.Instance != null) SoundList.Instance.PlaySound("UI_Click");
         RunProgressionData.State.currentZoneLevel++;
+        Level2.AdvanceLevel();
         RunProgressionData.SaveCurrentRunForContinue();
         SceneManager.LoadScene(gameScene);
     }

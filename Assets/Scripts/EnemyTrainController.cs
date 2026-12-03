@@ -45,6 +45,10 @@ public class EnemyTrainController : MonoBehaviour
     [Range(1.5f, 6f)]
     [SerializeField] private float pickupRadius = 2.8f;
 
+    [Header("VFX de Explosión (Opcional)")]
+    [Tooltip("Puedes arrastrar aquí el mismo prefab FX_WagonExplosion para que el tren enemigo también explote con partículas")]
+    [SerializeField] private GameObject explosionParticlesPrefab;
+
     [Header("Audio del Tren Enemigo (Nombres en SoundList)")]
     [SerializeField] private string enemyTrainHornSound = "EnemyTrainHorn";
     [SerializeField] private string perkPickupSound = "PerkPickup";
@@ -356,6 +360,15 @@ public class EnemyTrainController : MonoBehaviour
         {
             foreach (Renderer r in trainRoot.GetComponentsInChildren<Renderer>())
                 r.material.color = new Color(0.12f, 0.12f, 0.12f, 1f);
+        }
+
+        if (TrainCameraController.Instance != null)
+            TrainCameraController.Instance.TriggerShake(0.75f, 0.95f);
+
+        if (explosionParticlesPrefab != null && trainRoot != null)
+        {
+            GameObject fx = Instantiate(explosionParticlesPrefab, trainRoot.transform.position + Vector3.up * 2f, Quaternion.identity);
+            Destroy(fx, 4f);
         }
 
         if (SoundList.Instance != null) SoundList.Instance.PlaySound(enemyTrainExplodeSound);

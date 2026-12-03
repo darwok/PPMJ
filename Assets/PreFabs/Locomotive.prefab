@@ -287,7 +287,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e752d3221d19a9e4abe9e00bc98389e9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WagonController
-  isLocomotive: 0
+  isLocomotive: 1
   maxHealth: 150
   currentHealth: 0
   overrideYPosition: 0
@@ -299,3 +299,10 @@ MonoBehaviour:
   - {fileID: 0}
   detachedSpeed: 14
   detachedDespawnX: -60
+  detachedExplodeDelay: 1.5
+  explosionParticlesPrefab: {fileID: 4316265209405025527, guid: 90c0b6abf3d9de0488eccad9ac9bf3b8, type: 3}
+  showHealthBar: 1
+  healthBarHeightOffset: 1.15
+  healthBarWorldSize: {x: 4.2, y: 0.45}
+  detachSound: WagonDetach
+  explodeSound: AreaBoom

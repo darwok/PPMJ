@@ -26,8 +26,7 @@ public class EnemyFSM : MonoBehaviour
 
     [Header("Audio de Zombies (Nombres exactos en SoundList)")]
     [SerializeField] private string deathSound = "ZombieDeath";
-    [SerializeField]
-    private string[] ambientVoiceSounds = new string[]
+    [SerializeField] private string[] ambientVoiceSounds = new string[]
     {
         "ZombieGroan",
         "ZombieScream",
@@ -41,15 +40,18 @@ public class EnemyFSM : MonoBehaviour
     private EnemyTrainController enemyTrainBoss;
     private WagonController targetWagon;
     private Collider myCollider;
+    private DamageHitFlash hitFlash;
     private bool isDead;
 
-    // Cooldown global compartido para que no suenen 15 zombies gritando en el mismo segundo
     private static float nextGlobalZombieVoiceTime;
 
     void Awake()
     {
         myCollider = GetComponentInChildren<Collider>();
         currentHealth = maxHealth;
+
+        hitFlash = GetComponent<DamageHitFlash>();
+        if (hitFlash == null) hitFlash = gameObject.AddComponent<DamageHitFlash>();
     }
 
     void Start()
@@ -189,6 +191,9 @@ public class EnemyFSM : MonoBehaviour
         if (isDead || amount <= 0f) return;
 
         currentHealth -= amount;
+        if (hitFlash != null)
+            hitFlash.TriggerFlash();
+
         if (currentHealth <= 0f)
             Die();
     }

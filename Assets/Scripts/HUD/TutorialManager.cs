@@ -14,8 +14,7 @@ public class TutorialManager : MonoBehaviour
 
     private const string TUTORIAL_COMPLETED_KEY = "TREN2112_TUTORIAL_COMPLETED_V1";
 
-    [Header("Configuración del Tutorial por Fases (Solo 1ra vez en Nivel 1)")]
-    [Tooltip("Actívalo para que el tutorial escalonado se ejecute automáticamente la primera vez que juegas Nivel 1")]
+    [Header("ConfiguraciÃ³n del Tutorial por Fases (Solo 1ra vez en Nivel 1)")]
     [SerializeField] private bool enableFirstTimeStagedTutorial = true;
     [Tooltip("SOLO PARA PRUEBAS: reinicia el progreso del tutorial al dar Play para volver a probarlo")]
     [SerializeField] private bool resetTutorialOnStartForTesting = false;
@@ -34,36 +33,32 @@ public class TutorialManager : MonoBehaviour
 
     [Header("Bloques del Tutorial (TREN 2112)")]
     [TextArea(2, 4)]
-    [SerializeField]
-    private string stage1MovementAndShoot =
-        "<b>¡Bienvenido a TREN 2112!</b>\n" +
+    [SerializeField] private string stage1MovementAndShoot =
+        "<b>Â¡Bienvenido a TREN 2112!</b>\n" +
         "Usa <b>WASD</b> para caminar dentro de los vagones.\n" +
-        "Apunta con el ratón, dispara con <b>Clic Izquierdo</b> y recarga con <b>X</b>.";
+        "Apunta con el ratÃ³n, dispara con <b>Clic Izquierdo</b> y recarga con <b>X</b>.";
+
+    [TextArea(3, 6)]
+    [SerializeField] private string stage2CardsAndTrain =
+        "<b>Cartas, Torretas y LÃ­mite de 5 Vagones</b>\n" +
+        "Cada pocos segundos recibirÃ¡s cartas en tu mano. Presiona <b>1 - 4</b> (o da clic en la carta) y luego haz clic en el techo de un vagÃ³n para colocar torretas o acoplar nuevos vagones.\n" +
+        "Tu tren puede llevar un mÃ¡ximo de <b>5 vagones</b>: si llegas al lÃ­mite y te sale otra carta de vagÃ³n, decide si descartar el Ãºltimo con <b>G</b> para acoplar uno nuevo (y ponerle torretas frescas) o seguir con los que tienes.\n" +
+        "Usa <b>V</b> para cambiar la cÃ¡mara y <b>Q</b> para alternar entre AceleraciÃ³n y Sobrecarga de torretas.";
 
     [TextArea(2, 4)]
-    [SerializeField]
-    private string stage2CardsAndTrain =
-        "<b>Cartas, Torretas y Vagones</b>\n" +
-        "Cada pocos segundos recibirás cartas en tu mano. Presiona <b>1 - 4</b> (o da clic en la carta) y luego haz clic en el techo de un vagón para colocar torretas o acoplar nuevos vagones.\n" +
-        "Usa <b>V</b> para cambiar la cámara, <b>Q</b> para alternar Aceleración / Sobrecarga y <b>G</b> para soltar el último vagón.";
-
-    [TextArea(2, 4)]
-    [SerializeField]
-    private string stage3PauseAndGoal =
+    [SerializeField] private string stage3PauseAndGoal =
         "<b>Pausa y Objetivo</b>\n" +
-        "Protege tus vagones hasta completar el recorrido. Puedes abrir el Menú de Pausa en cualquier momento con <b>ESC</b> o <b>P</b> para ajustar volumen o volver a ver este tutorial.";
+        "Protege tus vagones hasta completar el recorrido. Puedes abrir el MenÃº de Pausa en cualquier momento con <b>ESC</b> o <b>P</b> para ajustar volumen o volver a ver este tutorial.";
 
     [TextArea(2, 4)]
-    [SerializeField]
-    private string stage4EnemyTrainEvent =
-        "<b>¡Tren Enemigo Detectado!</b>\n" +
-        "Mientras el Tren Enemigo esté en las vías paralelas, los zombies dejarán de aparecer.\n" +
-        "Destrúyelo antes de que escape, acércate a la orilla norte y presiona <b>Espacio</b> para saltar, recoger su <b>Perk</b> junto a la locomotora y regresar a tu tren antes de que explote.";
+    [SerializeField] private string stage4EnemyTrainEvent =
+        "<b>Â¡Tren Enemigo Detectado!</b>\n" +
+        "Mientras el Tren Enemigo estÃ© en las vÃ­as paralelas, los zombies dejarÃ¡n de aparecer.\n" +
+        "DestrÃºyelo antes de que escape, acÃ©rcate a la orilla norte y presiona <b>Espacio</b> para saltar, recoger su <b>Perk</b> junto a la locomotora y regresar a tu tren antes de que explote.";
 
-    // Control interno
     private bool isReplayAllMode = false;
     private int currentReplayIndex = 0;
-    private int stagedStepIndex = 0; // 0 = no iniciado, 1 = mov, 2 = cartas, 3 = pausa, 4 = tren enemigo
+    private int stagedStepIndex = 0;
     private bool waitingForEnemyTrainStage = false;
     private Coroutine stagedRoutine;
 
@@ -150,7 +145,6 @@ public class TutorialManager : MonoBehaviour
         float elapsed = 0f;
         while (elapsed < delaySeconds)
         {
-            // Solo contar tiempo mientras el juego NO esté pausado
             if (GameManager.Instance == null || !GameManager.Instance.isPaused)
             {
                 elapsed += Time.deltaTime;
@@ -173,9 +167,6 @@ public class TutorialManager : MonoBehaviour
         ShowPopup(message);
     }
 
-    /// <summary>
-    /// Llamado automáticamente por EnemyTrainController la primera vez que aparece el Tren Enemigo en la partida.
-    /// </summary>
     public void TriggerEnemyTrainTutorialIfNeeded()
     {
         bool alreadyCompleted = PlayerPrefs.GetInt(TUTORIAL_COMPLETED_KEY, 0) == 1;
@@ -187,9 +178,6 @@ public class TutorialManager : MonoBehaviour
         ShowPopup(stage4EnemyTrainEvent);
     }
 
-    /// <summary>
-    /// Llamado desde el botón "Tutorial" dentro del Menú de Pausa: muestra todos los bloques seguidos.
-    /// </summary>
     public void StartTutorialFromPause()
     {
         if (stagedRoutine != null) StopCoroutine(stagedRoutine);
@@ -239,7 +227,6 @@ public class TutorialManager : MonoBehaviour
             return;
         }
 
-        // Modo escalonado (1ra vez en Nivel 1)
         ClosePopupAndResume();
 
         if (stagedStepIndex == 1)
@@ -252,7 +239,6 @@ public class TutorialManager : MonoBehaviour
         }
         else if (stagedStepIndex == 3)
         {
-            // Queda listo para dispararse automáticamente cuando aparezca el Tren Enemigo
             waitingForEnemyTrainStage = true;
         }
         else if (stagedStepIndex == 4)

@@ -698,6 +698,7 @@ MonoBehaviour:
   isLocomotive: 0
   maxHealth: 150
   currentHealth: 0
+  overrideYPosition: 0
   targetYPosition: 0.6
   targetZPosition: 2.1
   turretHeightOffset: 1.6
@@ -706,6 +707,13 @@ MonoBehaviour:
   - {fileID: 0}
   detachedSpeed: 14
   detachedDespawnX: -60
+  detachedExplodeDelay: 0.63
+  explosionParticlesPrefab: {fileID: 4316265209405025527, guid: 90c0b6abf3d9de0488eccad9ac9bf3b8, type: 3}
+  showHealthBar: 1
+  healthBarHeightOffset: 1.15
+  healthBarWorldSize: {x: 4.2, y: 0.45}
+  detachSound: WagonDetach
+  explodeSound: AreaBoom
 --- !u!1 &9069762587971123569
 GameObject:
   m_ObjectHideFlags: 0

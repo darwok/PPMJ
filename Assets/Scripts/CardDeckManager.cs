@@ -1,10 +1,46 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class CardDeckManager : MonoBehaviour
 {
+    [System.Serializable]
+    public class CardSlotUI
+    {
+        public Button button;
+        public Image backgroundImage;
+        public Image iconImage;
+        public TextMeshProUGUI labelText;
+        public TextMeshProUGUI hotkeyText;
+    }
+
     [Header("Mano actual")]
     public List<EnumCardType> currentHand = new List<EnumCardType>();
+
+    [Header("UI del Canvas (Deck de 4 Cartas y HUD)")]
+    [SerializeField] private CardSlotUI[] cardSlots = new CardSlotUI[4];
+    [SerializeField] private Color normalCardColor = new Color(0.16f, 0.19f, 0.25f, 0.92f);
+    [SerializeField] private Color selectedCardColor = new Color(0.95f, 0.72f, 0.14f, 1f);
+    [SerializeField] private Color emptyCardColor = new Color(0.10f, 0.11f, 0.14f, 0.45f);
+
+    [Header("Iconos Opcionales de Cartas (Sprites)")]
+    [SerializeField] private Sprite turret1AreaIcon;
+    [SerializeField] private Sprite turret2RapidIcon;
+    [SerializeField] private Sprite turret3HeavyIcon;
+    [SerializeField] private Sprite turret4FlamethrowerIcon;
+    [SerializeField] private Sprite turret5WaterIcon;
+    [SerializeField] private Sprite newWagonIcon;
+
+    [Header("Textos de Estado en el Canvas (Opcionales)")]
+    [SerializeField] private TextMeshProUGUI wagonCountText;
+    [SerializeField] private TextMeshProUGUI engineModeText;
+    [SerializeField] private TextMeshProUGUI ammoText;
+    [Tooltip("Texto de aviso temporal (ej. cuando intenta poner mÃ¡s de 5 vagones)")]
+    [SerializeField] private TextMeshProUGUI warningBannerText;
+    [Range(1f, 5f)]
+    [SerializeField] private float warningDuration = 2.6f;
 
     [Header("Prefabs")]
     [SerializeField] private GameObject turret1AreaPrefab;
@@ -23,18 +59,19 @@ public class CardDeckManager : MonoBehaviour
     [SerializeField] private string attachWagonSound = "WagonAttach";
 
     [Header("HUD Legacy y Debug")]
-    [Tooltip("Desactívalo cuando ya tengas las cartas conectadas en el Canvas")]
-    [SerializeField] private bool showLegacyOnGuiHud = true;
+    [Tooltip("Desactivado por defecto ahora que el Deck vive en el Canvas")]
+    [SerializeField] private bool showLegacyOnGuiHud = false;
     [SerializeField] private bool enableDebugKeys = true;
 
     private int selectedHandIndex = -1;
     private float turretCardTimer;
     private float wagonCardTimer;
+    private float warningTimer;
     private Camera mainCam;
-    private int lastGuiButtonClickFrame = -1;
+    private PlayerShoot cachedPlayerShoot;
 
     private int MaxCargoWagons =>
-        GameManager.Instance != null ? GameManager.Instance.maxCargoWagons : 10;
+        GameManager.Instance != null ? GameManager.Instance.maxCargoWagons : 5;
 
     private int MaxCardsInHand =>
         GameManager.Instance != null ? GameManager.Instance.maxCardsInHand : 4;
@@ -54,16 +91,15 @@ public class CardDeckManager : MonoBehaviour
         EnumCardType.Turret5_WaterHose
     };
 
-    private GUIStyle boxStyle;
-    private GUIStyle titleStyle;
-    private GUIStyle labelStyle;
-    private GUIStyle controlsStyle;
-    private GUIStyle buttonStyle;
-    private GUIStyle selectedButtonStyle;
-
     void Start()
     {
         mainCam = Camera.main;
+        cachedPlayerShoot = FindFirstObjectByType<PlayerShoot>();
+
+        WireCardSlotButtons();
+
+        if (warningBannerText != null)
+            warningBannerText.gameObject.SetActive(false);
 
         int startingCards = GameManager.Instance != null
             ? GameManager.Instance.startingCards
@@ -79,6 +115,22 @@ public class CardDeckManager : MonoBehaviour
             else
                 AddRandomCardToHand();
         }
+
+        RefreshCanvasUI();
+    }
+
+    private void WireCardSlotButtons()
+    {
+        if (cardSlots == null) return;
+        for (int i = 0; i < cardSlots.Length; i++)
+        {
+            int idx = i;
+            if (cardSlots[i] != null && cardSlots[i].button != null)
+            {
+                cardSlots[i].button.onClick.RemoveAllListeners();
+                cardSlots[i].button.onClick.AddListener(() => SelectCard(idx));
+            }
+        }
     }
 
     void Update()
@@ -90,19 +142,28 @@ public class CardDeckManager : MonoBehaviour
             mainCam = Camera.main;
 
         UpdateCardTimers();
+        UpdateWarningTimer();
+        RefreshStatusTexts();
 
         if (enableDebugKeys)
         {
             if (Input.GetKeyDown(KeyCode.F1))
+            {
                 currentHand.Add(EnumCardType.NewWagon);
+                RefreshCanvasUI();
+            }
 
             if (Input.GetKeyDown(KeyCode.F2))
+            {
                 AddRandomTurretCard();
+                RefreshCanvasUI();
+            }
 
             if (Input.GetKeyDown(KeyCode.F3))
             {
                 currentHand.Clear();
                 selectedHandIndex = -1;
+                RefreshCanvasUI();
             }
         }
 
@@ -116,19 +177,15 @@ public class CardDeckManager : MonoBehaviour
             SelectCard(3);
 
         if (Input.GetMouseButtonDown(1))
+        {
             selectedHandIndex = -1;
+            RefreshCanvasUI();
+        }
 
-        bool overHud = showLegacyOnGuiHud
-            && Input.mousePosition.x < 900f
-            && Screen.height - Input.mousePosition.y < 270f;
-
-        bool overCameraButton = Input.mousePosition.x > Screen.width - 570f
-            && Screen.height - Input.mousePosition.y < 85f;
+        bool pointerOverCanvasUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
         if (Input.GetMouseButtonDown(0)
-            && !overHud
-            && !overCameraButton
-            && Time.frameCount > lastGuiButtonClickFrame
+            && !pointerOverCanvasUI
             && selectedHandIndex >= 0
             && selectedHandIndex < currentHand.Count)
         {
@@ -146,15 +203,38 @@ public class CardDeckManager : MonoBehaviour
         {
             turretCardTimer = 0f;
             AddRandomTurretCard();
+            RefreshCanvasUI();
         }
 
+        // Permitimos que salga carta de vagÃ³n incluso en el lÃ­mite (para que el jugador decida si descartar con G o conservar)
         if (wagonCardTimer >= WagonCardInterval
-            && currentHand.Count < MaxCardsInHand
-            && GetCurrentCargoWagonCount() < MaxCargoWagons)
+            && currentHand.Count < MaxCardsInHand)
         {
             wagonCardTimer = 0f;
             currentHand.Add(EnumCardType.NewWagon);
+            RefreshCanvasUI();
         }
+    }
+
+    private void UpdateWarningTimer()
+    {
+        if (warningTimer <= 0f) return;
+
+        warningTimer -= Time.deltaTime;
+        if (warningTimer <= 0f && warningBannerText != null)
+        {
+            warningBannerText.gameObject.SetActive(false);
+        }
+    }
+
+    public void ShowWarningMessage(string message)
+    {
+        Debug.Log($"[Tren] {message}");
+        if (warningBannerText == null) return;
+
+        warningBannerText.text = message;
+        warningBannerText.gameObject.SetActive(true);
+        warningTimer = warningDuration;
     }
 
     private int GetCurrentCargoWagonCount()
@@ -223,14 +303,14 @@ public class CardDeckManager : MonoBehaviour
         {
             if (TryAttachNewWagon())
                 RemoveCardAt(handIndex);
+            else
+                selectedHandIndex = -1;
 
+            RefreshCanvasUI();
             return;
         }
 
-        Debug.Log(
-            $"[Mazo] Carta seleccionada [{handIndex + 1}]: {chosen}. " +
-            "Haz clic sobre el techo de un vagón para colocarla."
-        );
+        RefreshCanvasUI();
     }
 
     private void RemoveCardAt(int index)
@@ -240,6 +320,7 @@ public class CardDeckManager : MonoBehaviour
 
         currentHand.RemoveAt(index);
         selectedHandIndex = -1;
+        RefreshCanvasUI();
     }
 
     private void TryUseSelectedCard()
@@ -255,11 +336,7 @@ public class CardDeckManager : MonoBehaviour
             return;
         }
 
-        if (mainCam == null)
-        {
-            Debug.LogWarning("[Mazo] No se encontró una cámara principal.");
-            return;
-        }
+        if (mainCam == null) return;
 
         Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
         RaycastHit[] hits = Physics.RaycastAll(
@@ -319,34 +396,116 @@ public class CardDeckManager : MonoBehaviour
         }
     }
 
+    private string GetFriendlyCardLabel(EnumCardType card)
+    {
+        switch (card)
+        {
+            case EnumCardType.Turret1_Area: return "Torreta Ãrea";
+            case EnumCardType.Turret2_Rapid: return "Torreta RÃ¡pida";
+            case EnumCardType.Turret3_Heavy: return "Torreta Pesada";
+            case EnumCardType.Turret4_Lanzallamas: return "Lanzallamas";
+            case EnumCardType.Turret5_WaterHose: return "Torreta Agua";
+            case EnumCardType.NewWagon: return "Nuevo VagÃ³n";
+            default: return card.ToString();
+        }
+    }
+
+    private Sprite GetIconForCard(EnumCardType card)
+    {
+        switch (card)
+        {
+            case EnumCardType.Turret1_Area: return turret1AreaIcon;
+            case EnumCardType.Turret2_Rapid: return turret2RapidIcon;
+            case EnumCardType.Turret3_Heavy: return turret3HeavyIcon;
+            case EnumCardType.Turret4_Lanzallamas: return turret4FlamethrowerIcon;
+            case EnumCardType.Turret5_WaterHose: return turret5WaterIcon;
+            case EnumCardType.NewWagon: return newWagonIcon;
+            default: return null;
+        }
+    }
+
+    public void RefreshCanvasUI()
+    {
+        if (cardSlots != null)
+        {
+            for (int i = 0; i < cardSlots.Length; i++)
+            {
+                CardSlotUI slot = cardSlots[i];
+                if (slot == null) continue;
+
+                bool hasCard = i < currentHand.Count;
+
+                if (slot.button != null)
+                    slot.button.interactable = hasCard;
+
+                if (slot.hotkeyText != null)
+                    slot.hotkeyText.text = $"[{i + 1}]";
+
+                if (hasCard)
+                {
+                    EnumCardType card = currentHand[i];
+                    bool selected = (i == selectedHandIndex);
+
+                    if (slot.labelText != null)
+                        slot.labelText.text = GetFriendlyCardLabel(card);
+
+                    if (slot.backgroundImage != null)
+                        slot.backgroundImage.color = selected ? selectedCardColor : normalCardColor;
+
+                    if (slot.iconImage != null)
+                    {
+                        Sprite icon = GetIconForCard(card);
+                        slot.iconImage.sprite = icon;
+                        slot.iconImage.enabled = icon != null;
+                    }
+                }
+                else
+                {
+                    if (slot.labelText != null)
+                        slot.labelText.text = "VacÃ­o";
+
+                    if (slot.backgroundImage != null)
+                        slot.backgroundImage.color = emptyCardColor;
+
+                    if (slot.iconImage != null)
+                        slot.iconImage.enabled = false;
+                }
+            }
+        }
+
+        RefreshStatusTexts();
+    }
+
+    private void RefreshStatusTexts()
+    {
+        if (wagonCountText != null)
+            wagonCountText.text = $"Vagones: {GetCurrentCargoWagonCount()} / {MaxCargoWagons}";
+
+        if (engineModeText != null && GameManager.Instance != null)
+        {
+            engineModeText.text = GameManager.Instance.isWeaponOverchargeActive
+                ? "Modo [Q]: SOBRECARGA"
+                : "Modo [Q]: ACELERACIÃ“N";
+        }
+
+        if (ammoText != null && cachedPlayerShoot != null)
+        {
+            ammoText.text = cachedPlayerShoot.IsReloading
+                ? "MuniciÃ³n: RECARGANDO..."
+                : $"MuniciÃ³n: {cachedPlayerShoot.CurrentAmmo} / {cachedPlayerShoot.MagSize}";
+        }
+    }
+
     private bool TryAttachNewWagon()
     {
         GameManager manager = GameManager.Instance;
 
-        if (manager == null)
-        {
-            Debug.LogWarning("[Tren] No se encontró GameManager.");
+        if (manager == null || cargoWagonPrefab == null || !cargoWagonPrefab.activeSelf)
             return false;
-        }
-
-        if (cargoWagonPrefab == null)
-        {
-            Debug.LogWarning("[Tren] Asigna Cargo Wagon Prefab en CardDeckManager.");
-            return false;
-        }
-
-        if (!cargoWagonPrefab.activeSelf)
-        {
-            Debug.LogWarning("[Tren] El prefab de vagón debe estar activo.");
-            return false;
-        }
 
         if (!manager.CanAddCargoWagon())
         {
-            Debug.Log(
-                $"[Tren] Límite máximo de vagones alcanzado " +
-                $"({manager.CargoWagonCount}/{MaxCargoWagons})."
-            );
+            ShowWarningMessage($"Â¡LÃ­mite mÃ¡ximo alcanzado ({manager.CargoWagonCount}/{MaxCargoWagons} vagones)! Descarta uno con [G] para acoplar otro.");
             return false;
         }
 
@@ -354,25 +513,14 @@ public class CardDeckManager : MonoBehaviour
 
         foreach (WagonController wagon in manager.activeWagons)
         {
-            if (wagon == null || !wagon.gameObject.activeInHierarchy
-                || !wagon.IsLocomotive)
+            if (wagon == null || !wagon.gameObject.activeInHierarchy || !wagon.IsLocomotive)
                 continue;
 
-            if (locomotive == null
-                || wagon.GetWorldBounds().min.x < locomotive.GetWorldBounds().min.x)
-            {
+            if (locomotive == null || wagon.GetWorldBounds().min.x < locomotive.GetWorldBounds().min.x)
                 locomotive = wagon;
-            }
         }
 
-        if (locomotive == null)
-        {
-            Debug.LogWarning(
-                "[Tren] No se encontró una locomotora activa. " +
-                "Marca Is Locomotive en su WagonController."
-            );
-            return false;
-        }
+        if (locomotive == null) return false;
 
         int newNumber = manager.CargoWagonCount + 1;
         float gap = Mathf.Max(0f, couplingGapX);
@@ -412,8 +560,7 @@ public class CardDeckManager : MonoBehaviour
 
         foreach (WagonController wagon in manager.activeWagons)
         {
-            if (wagon == null || wagon.IsLocomotive
-                || !wagon.gameObject.activeInHierarchy)
+            if (wagon == null || wagon.IsLocomotive || !wagon.gameObject.activeInHierarchy)
                 continue;
 
             Bounds bounds = wagon.GetWorldBounds();
@@ -421,7 +568,6 @@ public class CardDeckManager : MonoBehaviour
             if (player != null && !player.transform.IsChildOf(wagon.transform))
             {
                 Vector3 p = player.transform.position;
-
                 if (p.x >= bounds.min.x && p.x <= bounds.max.x
                     && p.z >= bounds.min.z && p.z <= bounds.max.z
                     && p.y >= bounds.min.y && p.y <= bounds.max.y + 3f)
@@ -443,134 +589,27 @@ public class CardDeckManager : MonoBehaviour
         if (SoundList.Instance != null)
             SoundList.Instance.PlaySound(attachWagonSound);
 
-        Debug.Log(
-            $"[Tren] Vagón #{newNumber} creado detrás de {locomotive.name} " +
-            $"en {newObject.transform.position}."
-        );
-
         return true;
-    }
-
-    private void InitStyles()
-    {
-        if (boxStyle != null)
-            return;
-
-        boxStyle = new GUIStyle(GUI.skin.box);
-
-        titleStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 22,
-            fontStyle = FontStyle.Bold,
-            alignment = TextAnchor.MiddleCenter
-        };
-        titleStyle.normal.textColor = Color.white;
-
-        labelStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold,
-            wordWrap = false
-        };
-        labelStyle.normal.textColor = Color.white;
-
-        controlsStyle = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 16,
-            fontStyle = FontStyle.Normal,
-            wordWrap = false
-        };
-        controlsStyle.normal.textColor = new Color(0.85f, 0.92f, 1f, 1f);
-
-        buttonStyle = new GUIStyle(GUI.skin.button)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold
-        };
-        buttonStyle.normal.textColor = Color.white;
-
-        selectedButtonStyle = new GUIStyle(GUI.skin.button)
-        {
-            fontSize = 19,
-            fontStyle = FontStyle.Bold
-        };
-        selectedButtonStyle.normal.textColor = Color.yellow;
-        selectedButtonStyle.hover.textColor = Color.yellow;
     }
 
     void OnGUI()
     {
+        // Solo dibuja aviso de lÃ­mite por OnGUI si todavÃ­a no asignaste warningBannerText en el Canvas
+        if (warningTimer > 0f && warningBannerText == null)
+        {
+            GUIStyle warnStyle = new GUIStyle(GUI.skin.box)
+            {
+                fontSize = 18,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            warnStyle.normal.textColor = new Color(1f, 0.85f, 0.2f, 1f);
+            GUI.Box(new Rect((Screen.width - 700f) * 0.5f, Screen.height - 170f, 700f, 48f),
+                $"Â¡LÃ­mite mÃ¡ximo alcanzado ({GetCurrentCargoWagonCount()}/{MaxCargoWagons} vagones)! Descarta uno con [G] para acoplar otro.",
+                warnStyle);
+        }
+
         if (!showLegacyOnGuiHud)
             return;
-
-        if (GameManager.Instance != null && GameManager.Instance.isPaused)
-            return;
-
-        InitStyles();
-        GUIUtility.keyboardControl = 0;
-
-        GUI.Box(new Rect(15, 15, 900, 260), "", boxStyle);
-        GUI.Label(
-            new Rect(25, 20, 880, 30),
-            "TREN 2112 — HUD DE GREYBOX",
-            titleStyle
-        );
-
-        if (GameManager.Instance != null)
-        {
-            float progress = GameManager.Instance.GetRouteProgressNormalized() * 100f;
-            string mode = GameManager.Instance.isWeaponOverchargeActive
-                ? "SOBRECARGA TORRETAS"
-                : "ACELERACIÓN";
-
-            GUI.Label(
-                new Rect(30, 54, 860, 26),
-                $"Progreso a San Paula: {progress:F0}%   |   Modo [Q]: {mode}   |   Cámara [V]: Cambiar Vista",
-                labelStyle
-            );
-
-            GUI.Label(
-                new Rect(30, 82, 860, 26),
-                $"Sacrificar último vagón: [G]   |   Vagones de carga: {GetCurrentCargoWagonCount()}/{MaxCargoWagons}   |   Pausa: [ESC]",
-                labelStyle
-            );
-        }
-
-        string debugHint = enableDebugKeys
-            ? "   |   DEBUG: [F1] +Vagón  [F2] +Torreta  [F3] Vaciar"
-            : "";
-
-        GUI.Label(
-            new Rect(30, 112, 860, 24),
-            "CONTROLES: [WASD] Moverse  |  [Click Izq] Disparar  |  [X] Recargar  |  [V] Vista General" + debugHint,
-            controlsStyle
-        );
-
-        GUI.Label(
-            new Rect(30, 140, 860, 26),
-            "Cartas en mano (Presiona [1-4] o haz clic en el botón):",
-            labelStyle
-        );
-
-        for (int i = 0; i < currentHand.Count; i++)
-        {
-            string cardLabel = currentHand[i] == EnumCardType.NewWagon
-                ? "Nuevo Vagón"
-                : currentHand[i].ToString().Split('_')[0];
-
-            bool selected = i == selectedHandIndex;
-            string prefix = selected ? ">> [" : "[";
-            string suffix = selected ? "] <<" : "]";
-            GUIStyle style = selected ? selectedButtonStyle : buttonStyle;
-
-            if (GUI.Button(
-                new Rect(30 + i * 210, 174, 200, 62),
-                $"{prefix}{i + 1}: {cardLabel}{suffix}",
-                style))
-            {
-                lastGuiButtonClickFrame = Time.frameCount;
-                SelectCard(i);
-            }
-        }
     }
 }
