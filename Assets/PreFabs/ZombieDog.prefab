@@ -156,11 +156,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyFSM
   attackRange: 1.5
-  attackDamagePerSecond: 10
+  attackDamagePerSecond: 2
   fleeDistance: 8
   moveSpeed: 3.5
   turnSpeed: 360
   maxHealth: 50
   currentHealth: 0
+  deathSound: ZombieDeath
+  ambientVoiceSounds:
+  - ZombieGroan
+  - ZombieScream
+  - ZombieTalk
   currentState: 0
   target: {fileID: 0}

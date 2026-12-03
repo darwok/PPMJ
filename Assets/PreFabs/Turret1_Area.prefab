@@ -388,13 +388,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Turret
   turretType: 0
   range: 15
-  fireRate: 1
+  fireRate: 1.5
   damage: 1
   isAreaDamage: 1
   areaRadius: 7
   baseWaterKnockbackForce: 3.5
   bulletPrefab: {fileID: 2681354327679723590, guid: d436de5707ac3984fa52ebb216a33d25, type: 3}
   firePoint: {fileID: 2460277192667471400}
+  rapidShotSounds:
+  - Shot1T
+  - Shot2T
+  - Shot3T
+  heavyShotSound: Sniper
 --- !u!1 &7374656398150016510
 GameObject:
   m_ObjectHideFlags: 0

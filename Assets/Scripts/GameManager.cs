@@ -525,7 +525,26 @@ public class GameManager : MonoBehaviour
         foreach (EnemyFSM enemy in FindObjectsByType<EnemyFSM>(FindObjectsSortMode.None))
             enemy.ChangeTarget();
     }
+    public void RestartLevelKeepingPerks()
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(gameScene);
+    }
 
+    public void RestartLevelWithoutPerks()
+    {
+        Time.timeScale = 1f;
+        Level2.ResetProgress();
+        RunProgressionData.StartNewRun();
+        SceneManager.LoadScene(gameScene);
+    }
+
+    public void StartNextLevel()
+    {
+        Time.timeScale = 1f;
+        Level2.AdvanceLevel();
+        SceneManager.LoadScene(gameScene);
+    }
     public void CompleteZoneAndOpenSummary()
     {
         if (gameEnded) return;

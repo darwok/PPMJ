@@ -388,11 +388,14 @@ MonoBehaviour:
   isWaterHoseKnockbackOnly: 0
   baseWaterKnockbackForce: 1.2
   range: 20
-  fireRate: 1
+  fireRate: 0.03
   damage: 1
   projectileLifetime: 0.5
   bulletPrefab: {fileID: 2681354327679723590, guid: 0eccba982a858cd498895ad0e59813b7, type: 3}
   firePoint: {fileID: 1156701618764993993}
+  lavaStartSound: LavaStart
+  lavaLoopSound: LavaLoop
+  waterLoopSound: WaterLoop
 --- !u!1 &5935896466473057230
 GameObject:
   m_ObjectHideFlags: 0

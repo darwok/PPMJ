@@ -30,23 +30,30 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
     private List<EnemySpawnSettings> enemyTypes =
         new List<EnemySpawnSettings>();
 
+    [Tooltip("Multiplicador global de frecuencia: 2 = el doble de enemigos, 0.5 = la mitad")]
+    [Min(0.1f)]
+    [SerializeField] private float spawnRateMultiplier = 1f;
+
     [Min(0.1f)]
     [SerializeField] private float spawnRadius = 25f;
 
+    [Tooltip("Altura Y de la superficie del suelo en el mundo")]
+    [SerializeField] private float groundWorldY = 0f;
+
+    [Tooltip("Altura del pivot del enemigo respecto a la superficie del suelo")]
     [SerializeField] private float spawnHeightOffset = 0.5f;
 
     [Header("Oleada Final (cuando NO aparece el Tren Enemigo)")]
     [Range(0.70f, 0.95f)]
-    [Tooltip("Porcentaje de ruta donde inicia la Oleada Final si no salió el Tren Enemigo")]
     [SerializeField] private float finalWaveTriggerRouteProgress = 0.85f;
+
     [Range(6, 40)]
-    [Tooltip("Cantidad total de enemigos extra en la Oleada Final")]
     [SerializeField] private int finalWaveEnemyCount = 14;
+
     [Range(0.2f, 2.0f)]
-    [Tooltip("Segundos entre cada enemigo de la Oleada Final")]
     [SerializeField] private float finalWaveSpawnInterval = 0.55f;
+
     [Range(1.0f, 4.0f)]
-    [Tooltip("Segundos para mostrar la curación al 100% de los vagones antes de abrir Resultados")]
     [SerializeField] private float healShowcaseDuration = 2.2f;
 
     [Header("Treadmill (objetos con tag 'Rail' y 'Tree')")]
@@ -66,8 +73,8 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
     private readonly List<ScrollGroup> groups = new List<ScrollGroup>();
     private float currentUVOffsetX;
     private float floorTileLength;
+    private float levelSpawnMultiplier = 1f;
 
-    // Estado de la Oleada Final
     private bool finalWaveScheduled;
     private bool finalWaveActive;
     private bool finalWaveFinished;
@@ -76,6 +83,9 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
     private GUIStyle bannerStyle;
 
     public bool IsFinalWaveInProgress => finalWaveActive && !finalWaveFinished;
+
+    private float EffectiveSpawnMultiplier =>
+        Mathf.Max(0.1f, spawnRateMultiplier * levelSpawnMultiplier);
 
     void Awake()
     {
@@ -95,6 +105,12 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
         ComputeFloorTileLength();
     }
 
+    // Lo usa Level2 para subir la dificultad por nivel
+    public void SetLevelSpawnMultiplier(float multiplier)
+    {
+        levelSpawnMultiplier = Mathf.Max(0.1f, multiplier);
+    }
+
     public void ScheduleFinalWaveInsteadOfEnemyTrain()
     {
         finalWaveScheduled = true;
@@ -107,6 +123,7 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
             StartFinalWave();
             return true;
         }
+
         return false;
     }
 
@@ -115,7 +132,9 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
         finalWaveActive = true;
         finalWaveSpawnedCount = 0;
         nextFinalWaveSpawnTime = Time.time + 0.2f;
-        Debug.Log($"[Oleada Final] ¡Comienza la oleada final de {finalWaveEnemyCount} enemigos!");
+
+        Debug.Log(
+            $"[Oleada Final] ¡Comienza la oleada final de {finalWaveEnemyCount} enemigos!");
     }
 
     private void BuildGroup(string tag)
@@ -129,8 +148,7 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
         catch (UnityException)
         {
             Debug.LogWarning(
-                $"[Treadmill] El tag '{tag}' no existe. Créalo en Tags & Layers."
-            );
+                $"[Treadmill] El tag '{tag}' no existe. Créalo en Tags & Layers.");
             return;
         }
 
@@ -183,8 +201,7 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
         }
 
         float tilingX = Mathf.Abs(
-            floorRendererToScrollUV.material.mainTextureScale.x
-        );
+            floorRendererToScrollUV.material.mainTextureScale.x);
 
         float worldWidth = floorRendererToScrollUV.bounds.size.x;
 
@@ -218,66 +235,70 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
             : 0f;
 
         if (progress >= finalWaveTriggerRouteProgress)
-        {
             StartFinalWave();
-        }
     }
 
     private void HandleFinalWave()
     {
-        if (finalWaveFinished) return;
+        if (finalWaveFinished)
+            return;
 
-        // 1. Spawnear los enemigos de la oleada final
-        if (finalWaveSpawnedCount < finalWaveEnemyCount && Time.time >= nextFinalWaveSpawnTime)
+        if (finalWaveSpawnedCount < finalWaveEnemyCount
+            && Time.time >= nextFinalWaveSpawnTime)
         {
-            nextFinalWaveSpawnTime = Time.time + finalWaveSpawnInterval;
+            nextFinalWaveSpawnTime =
+                Time.time + finalWaveSpawnInterval / EffectiveSpawnMultiplier;
+
             GameObject prefab = GetRandomValidEnemyPrefab();
             if (prefab != null)
-            {
                 SpawnSingleEnemyAroundTrain(prefab);
-            }
+
             finalWaveSpawnedCount++;
         }
 
-        // 2. Cuando ya salieron todos, esperar a que el jugador y las torretas eliminen a TODOS los zombies vivos
-        if (finalWaveSpawnedCount >= finalWaveEnemyCount)
+        if (finalWaveSpawnedCount >= finalWaveEnemyCount
+            && CountAliveNormalEnemies() == 0)
         {
-            int aliveCount = CountAliveNormalEnemies();
-            if (aliveCount == 0)
-            {
-                finalWaveFinished = true;
-                finalWaveActive = false;
+            finalWaveFinished = true;
+            finalWaveActive = false;
 
-                if (GameManager.Instance != null)
-                {
-                    GameManager.Instance.HealAllActiveWagonsToFullAndFinish(healShowcaseDuration);
-                }
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.HealAllActiveWagonsToFullAndFinish(
+                    healShowcaseDuration);
             }
         }
     }
 
     private int CountAliveNormalEnemies()
     {
-        EnemyFSM[] allEnemies = FindObjectsByType<EnemyFSM>(FindObjectsSortMode.None);
+        EnemyFSM[] allEnemies =
+            FindObjectsByType<EnemyFSM>(FindObjectsSortMode.None);
+
         int count = 0;
-        foreach (EnemyFSM e in allEnemies)
+
+        foreach (EnemyFSM enemy in allEnemies)
         {
-            if (e != null && e.gameObject.activeInHierarchy)
+            if (enemy != null && enemy.gameObject.activeInHierarchy)
                 count++;
         }
+
         return count;
     }
 
     private GameObject GetRandomValidEnemyPrefab()
     {
         List<GameObject> valid = new List<GameObject>();
-        foreach (EnemySpawnSettings s in enemyTypes)
+
+        foreach (EnemySpawnSettings settings in enemyTypes)
         {
-            if (s != null && s.enemyPrefab != null)
-                valid.Add(s.enemyPrefab);
+            if (settings != null && settings.enemyPrefab != null)
+                valid.Add(settings.enemyPrefab);
         }
 
-        if (valid.Count == 0) return null;
+        if (valid.Count == 0)
+            return null;
+
         return valid[Random.Range(0, valid.Count)];
     }
 
@@ -296,8 +317,8 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
                 || Time.time < enemy.nextSpawnTime)
                 continue;
 
-            enemy.nextSpawnTime =
-                Time.time + Mathf.Max(0.25f, enemy.spawnInterval * difficulty);
+            float interval = enemy.spawnInterval * difficulty / EffectiveSpawnMultiplier;
+            enemy.nextSpawnTime = Time.time + Mathf.Max(0.1f, interval);
 
             SpawnSingleEnemyAroundTrain(enemy.enemyPrefab);
         }
@@ -310,7 +331,8 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
             ? manager.GetRearActiveWagon()
             : null;
 
-        if (rear == null) return;
+        if (rear == null)
+            return;
 
         Bounds trainBounds = rear.GetWorldBounds();
 
@@ -330,7 +352,7 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
 
         Vector3 spawnPosition = new Vector3(
             trainBounds.center.x + direction.x * distance,
-            trainBounds.min.y + spawnHeightOffset,
+            groundWorldY + spawnHeightOffset,
             trainBounds.center.z + direction.y * distance
         );
 
@@ -376,7 +398,8 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
 
     void OnGUI()
     {
-        if (!finalWaveActive || (GameManager.Instance != null && GameManager.Instance.isPaused))
+        if (!finalWaveActive
+            || (GameManager.Instance != null && GameManager.Instance.isPaused))
             return;
 
         if (bannerStyle == null)
@@ -387,16 +410,20 @@ public class EnemySpawnerAndTreadmill : MonoBehaviour
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
             };
+
             bannerStyle.normal.textColor = new Color(1f, 0.85f, 0.25f, 1f);
         }
 
-        int pendingToSpawn = Mathf.Max(0, finalWaveEnemyCount - finalWaveSpawnedCount);
+        int pendingToSpawn = Mathf.Max(
+            0, finalWaveEnemyCount - finalWaveSpawnedCount);
+
         int remainingTotal = pendingToSpawn + CountAliveNormalEnemies();
 
-        float w = 540f;
-        float h = 50f;
+        float width = 540f;
+        float height = 50f;
+
         GUI.Box(
-            new Rect((Screen.width - w) * 0.5f, 85f, w, h),
+            new Rect((Screen.width - width) * 0.5f, 85f, width, height),
             $"¡OLEADA FINAL! Elimina a los enemigos restantes: {remainingTotal}",
             bannerStyle
         );
