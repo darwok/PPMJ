@@ -3954,7 +3954,7 @@ MonoBehaviour:
   positionSmoothTime: 0.18
   rotationLerpSpeed: 8
   toggleViewKey: 118
-  showOnScreenToggleButton: 1
+  showOnScreenToggleButton: 0
 --- !u!1 &331364922
 GameObject:
   m_ObjectHideFlags: 0
@@ -4561,7 +4561,7 @@ Light:
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
   m_BounceIntensity: 1
-  m_ColorTemperature: 5000
+  m_ColorTemperature: 5887
   m_UseColorTemperature: 1
   m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
   m_UseBoundingSphereOverride: 0
@@ -8112,8 +8112,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa1ea2734c2b24e4ba09973446b723ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialManager
-  enableFirstTimeStagedTutorial: 1
-  resetTutorialOnStartForTesting: 1
+  enableFirstTimeStagedTutorial: 0
+  resetTutorialOnStartForTesting: 0
   delayBeforeFirstPopup: 1
   gameplaySecondsBetweenPopups: 5
   tutorialPanel: {fileID: 1851714606}
@@ -14883,10 +14883,10 @@ RectTransform:
   - {fileID: 1890382893}
   m_Father: {fileID: 625184065}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 50}
-  m_SizeDelta: {x: 600, y: 30}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: -75}
+  m_SizeDelta: {x: 800, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1269099291
 GameObject:
@@ -21921,13 +21921,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EnemySpawnerAndTreadmill
   enemyTypes:
   - enemyPrefab: {fileID: 8781618048489876503, guid: 313219ae2407a974e97200a4f0b84918, type: 3}
-    spawnInterval: 15
+    spawnInterval: 0.75
   - enemyPrefab: {fileID: 8781618048489876503, guid: 60be4afdda165a249a2672dda8fce072, type: 3}
-    spawnInterval: 15
+    spawnInterval: 8
   - enemyPrefab: {fileID: 8781618048489876503, guid: a33d68fe7cd3e4b42b34965f4ff0d178, type: 3}
-    spawnInterval: 15
+    spawnInterval: 2
   - enemyPrefab: {fileID: 8781618048489876503, guid: 4b280d52be4b79b488eae719a8e51c3e, type: 3}
-    spawnInterval: 15
+    spawnInterval: 5
   spawnRateMultiplier: 1
   spawnRadius: 60
   groundWorldY: 0
@@ -21967,10 +21967,10 @@ MonoBehaviour:
   - {fileID: 0}
   currentTarget: {fileID: 0}
   maxCargoWagons: 5
-  wagonMaxHealth: 150
-  locomotiveMaxHealth: 150
-  turretCardInterval: 6
-  wagonCardInterval: 25
+  wagonMaxHealth: 200
+  locomotiveMaxHealth: 500
+  turretCardInterval: 10
+  wagonCardInterval: 30
   maxCardsInHand: 4
   startingCards: 1
   startingHandOnlyTurrets: 0
@@ -22004,7 +22004,7 @@ MonoBehaviour:
     rangeMultiplier: 1
     cardWeight: 0.8
   routeDurationSeconds: 600
-  speedMultiplierWhenAccelerating: 2
+  speedMultiplierWhenAccelerating: 2.5
   speedMultiplierWhenOvercharged: 1.4
   normalTrainLoopSound: Train
   fastTrainLoopSound: FastTrain
@@ -22045,7 +22045,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6cd38c5f71f3e294188f3d3c84af6551, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CardDeckManager
-  currentHand: 050000000100000002000000
+  currentHand: 0500000001000000
   cardSlots:
   - button: {fileID: 1054326793}
     backgroundImage: {fileID: 1054326794}
@@ -22092,7 +22092,7 @@ MonoBehaviour:
   placeTurretSound: CardPlace
   attachWagonSound: WagonAttach
   showLegacyOnGuiHud: 0
-  enableDebugKeys: 1
+  enableDebugKeys: 0
 --- !u!1 &1990183837
 GameObject:
   m_ObjectHideFlags: 0

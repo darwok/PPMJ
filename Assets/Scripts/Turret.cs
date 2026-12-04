@@ -9,7 +9,7 @@ public class Turret : MonoBehaviour
     [SerializeField] private float range = 18f;
     [Range(0.08f, 3.5f)]
     [SerializeField] private float fireRate = 0.4f;
-    [Range(1f, 150f)]
+    [Range(1f, 450f)]
     [SerializeField] private float damage = 15f;
     [SerializeField] private bool isAreaDamage;
     [Range(1.5f, 12f)]

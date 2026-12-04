@@ -99,9 +99,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyFSM
   attackRange: 4
-  attackDamagePerSecond: 2
+  attackDamagePerSecond: 15
   fleeDistance: 12
-  moveSpeed: 3.5
+  moveSpeed: 4
   turnSpeed: 360
   maxHealth: 125
   currentHealth: 0

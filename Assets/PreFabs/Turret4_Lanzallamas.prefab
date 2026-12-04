@@ -389,7 +389,7 @@ MonoBehaviour:
   baseWaterKnockbackForce: 1.2
   range: 20
   fireRate: 0.03
-  damage: 1
+  damage: 8
   projectileLifetime: 0.5
   bulletPrefab: {fileID: 2681354327679723590, guid: 0eccba982a858cd498895ad0e59813b7, type: 3}
   firePoint: {fileID: 1156701618764993993}

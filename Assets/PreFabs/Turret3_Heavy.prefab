@@ -387,7 +387,7 @@ MonoBehaviour:
   turretType: 2
   range: 40
   fireRate: 3.5
-  damage: 150
+  damage: 350
   isAreaDamage: 0
   areaRadius: 6
   baseWaterKnockbackForce: 3.5

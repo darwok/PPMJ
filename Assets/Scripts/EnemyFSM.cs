@@ -15,7 +15,7 @@ public class EnemyFSM : MonoBehaviour
     [Range(2f, 50f)]
     [SerializeField] private float attackDamagePerSecond = 12f;
     [SerializeField] private float fleeDistance = 8f;
-    [Range(1f, 12f)]
+    [Range(1f, 60f)]
     [SerializeField] private float moveSpeed = 3.5f;
     [SerializeField] private float turnSpeed = 360f;
 
