@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -324,6 +325,7 @@ public class WagonController : MonoBehaviour
         installedTurrets = new Component[2];
     }
 
+
     public void CreateOrRefreshRoofSlots()
     {
         RemoveRoofSlots();
@@ -334,9 +336,9 @@ public class WagonController : MonoBehaviour
         float quarterLength = bounds.extents.x * 0.5f;
         float[] xPositions =
         {
-            bounds.center.x - quarterLength,
-            bounds.center.x + quarterLength
-        };
+        bounds.center.x - quarterLength,
+        bounds.center.x + quarterLength
+    };
         float roofTopY = bounds.max.y + 0.08f;
 
         for (int i = 0; i < 2; i++)
@@ -345,13 +347,48 @@ public class WagonController : MonoBehaviour
             pad.name = $"TurretSlot_{i + 1}";
             pad.transform.position = new Vector3(xPositions[i], roofTopY, bounds.center.z);
             pad.transform.rotation = Quaternion.identity;
-            pad.transform.localScale =
-                new Vector3(bounds.size.x * 0.36f, 0.12f, bounds.size.z * 0.65f);
+
+            Vector3 padSize = new Vector3(
+                bounds.size.x * 0.36f, 0.12f, bounds.size.z * 0.65f);
+            pad.transform.localScale = padSize;
             pad.transform.SetParent(transform, true);
 
             Renderer padRenderer = pad.GetComponent<Renderer>();
-            if (padRenderer != null)
-                padRenderer.material.color = new Color(0.22f, 0.28f, 0.34f, 0.6f);
+            Material borderMaterial = padRenderer.material;
+            borderMaterial.color = Color.white;
+            borderMaterial.EnableKeyword("_EMISSION");
+            borderMaterial.SetColor("_EmissionColor", Color.white * 0.3f);
+            padRenderer.enabled = false;
+
+            // Edge thickness in world units, converted to the pad's local scale.
+            float thickness = Mathf.Min(0.025f, padSize.x, padSize.y, padSize.z);
+            float tx = thickness / padSize.x;
+            float ty = thickness / padSize.y;
+            float tz = thickness / padSize.z;
+
+            void AddEdge(Vector3 position, Vector3 scale)
+            {
+                GameObject edge = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                edge.name = "Border";
+                edge.transform.SetParent(pad.transform, false);
+                edge.transform.localPosition = position;
+                edge.transform.localScale = scale;
+                edge.GetComponent<Renderer>().sharedMaterial = borderMaterial;
+                edge.GetComponent<Collider>().enabled = false;
+            }
+
+            for (int a = -1; a <= 1; a += 2)
+            {
+                for (int b = -1; b <= 1; b += 2)
+                {
+                    AddEdge(new Vector3(0, a * (0.5f - ty / 2), b * (0.5f - tz / 2)),
+                        new Vector3(1, ty, tz));
+                    AddEdge(new Vector3(a * (0.5f - tx / 2), 0, b * (0.5f - tz / 2)),
+                        new Vector3(tx, 1, tz));
+                    AddEdge(new Vector3(a * (0.5f - tx / 2), b * (0.5f - ty / 2), 0),
+                        new Vector3(tx, ty, 1));
+                }
+            }
 
             BoxCollider boxCollider = pad.GetComponent<BoxCollider>();
             if (boxCollider != null)
@@ -361,6 +398,7 @@ public class WagonController : MonoBehaviour
             turretSlots[i] = pad.transform;
         }
     }
+
 
     public int GetClosestSlotIndex(Vector3 worldPoint)
     {

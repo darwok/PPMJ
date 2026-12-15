@@ -160,8 +160,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8d3d797986f41845938b02a34e4d383, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TurretFlow
-  turretType: 3
-  isWaterHoseKnockbackOnly: 0
+  turretType: 4
+  isWaterHoseKnockbackOnly: 1
   baseWaterKnockbackForce: 1.2
   range: 20
   fireRate: 0.03
@@ -200,8 +200,8 @@ Transform:
   m_GameObject: {fileID: 2436578608838350733}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.5, z: 0}
-  m_LocalScale: {x: 1, y: 0.5, z: 1}
+  m_LocalPosition: {x: 0, y: -0.466, z: 0}
+  m_LocalScale: {x: 1, y: 0.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3142584574915656411}
@@ -309,7 +309,7 @@ Transform:
   m_GameObject: {fileID: 6408489940283686456}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.093333304, y: 0.47, z: 0}
+  m_LocalPosition: {x: 0, y: -0.25, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

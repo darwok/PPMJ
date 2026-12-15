@@ -29,7 +29,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: -0.135, z: 0}
-  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
+  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 2814938147879417419}
@@ -140,8 +140,8 @@ Transform:
   m_GameObject: {fileID: 5776169685565700713}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.5, z: 0}
-  m_LocalScale: {x: 1, y: 0.5, z: 1}
+  m_LocalPosition: {x: 0, y: -0.488, z: 0}
+  m_LocalScale: {x: 1, y: 0.2, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2814938147879417419}
@@ -291,7 +291,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a74534db144838a46a67b6b5c702b89e, type: 2}
+  - {fileID: 2100000, guid: df3c99b223064cf4cb61dba3af8cc981, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -393,7 +393,7 @@ MonoBehaviour:
   isAreaDamage: 1
   areaRadius: 7
   baseWaterKnockbackForce: 3.5
-  bulletPrefab: {fileID: 2681354327679723590, guid: d436de5707ac3984fa52ebb216a33d25, type: 3}
+  bulletPrefab: {fileID: 2681354327679723590, guid: 7dcbad8f2ae0f4648918947feda38f6f, type: 3}
   firePoint: {fileID: 2460277192667471400}
   rapidShotSounds:
   - Shot1T
